@@ -50,6 +50,8 @@ export async function GET(req: NextRequest) {
   }
   // Call center : « pas de réponse » → « Nouvelle » à l'heure du rappel (< 15 j, heures d'appel)
   result.ccRequeue = await safe(async () => { const { requeueNoAnswerOrders } = await import("@/lib/call-center/requeue"); return requeueNoAnswerOrders(); });
+  // Formulaire instantané Meta (*6) → commandes
+  result.metaLeadForms = await safe(async () => { const { syncMetaLeadForms } = await import("@/lib/meta/leadgen-sync"); return syncMetaLeadForms(); });
   // Gains éditeurs figés dès qu'une commande vidéo est livrée
   result.editorEarnings = await safe(() => snapshotEditorEarnings());
   // Livraisons → Meta (Purchase) + audience "Acheteurs livrés"

@@ -159,7 +159,9 @@ export async function POST(request: NextRequest) {
   ]);
   const creativeId = (creativeRes.data as { id: string } | null)?.id ?? null;
 
-  if (!rateCheck.allowed) {
+  // Leads du formulaire instantané Meta (synchro serveur) : même IP serveur → pas de limite
+  const internalCall = !!process.env.CRON_SECRET && request.headers.get("x-hz-internal") === process.env.CRON_SECRET;
+  if (!rateCheck.allowed && !internalCall) {
     return NextResponse.json(
       { success: false, error: "لقد تجاوزت الحد المسموح به من الطلبات. يرجى المحاولة لاحقاً." },
       { status: 429 }
