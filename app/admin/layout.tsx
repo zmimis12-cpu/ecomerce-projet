@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <main className="flex-1 overflow-auto">
           {!session.hasProfile && <MissingProfileBanner email={session.authEmail} />}
           <div className="p-4 md:p-6">{children}</div>
-          {["call_center_agent", "super_admin", "admin", "manager"].includes(String(session.role)) && <CcAlerts />}
+          {session.role === "call_center_agent" && <CcAlerts />}
         </main>
       </div>
     </div>

@@ -54,7 +54,7 @@ export function CcCallbackEditor({ initial }: { initial: CallbackRules }) {
         </label>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2"><span>Vérifier toutes les</span>
-            <input type="number" min={10} max={300} className={inp + " w-20"} value={r.alertIntervalSec} onChange={(e) => setR({ ...r, alertIntervalSec: Number(e.target.value) })} /><span>secondes</span></label>
+            <input type="number" min={30} max={600} className={inp + " w-20"} value={r.alertIntervalSec} onChange={(e) => setR({ ...r, alertIntervalSec: Number(e.target.value) })} /><span>secondes</span></label>
           <label className="flex items-center gap-2"><span>Bips par alerte</span>
             <input type="number" min={1} max={10} className={inp + " w-16"} value={r.alertBeeps} onChange={(e) => setR({ ...r, alertBeeps: Number(e.target.value) })} /></label>
         </div>

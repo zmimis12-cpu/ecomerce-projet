@@ -78,7 +78,8 @@ export function CcAlerts() {
           seen.current = { n, d };
         }
       } catch { /* réseau : on réessaie */ }
-      if (!stop) timer = setTimeout(tick, Math.max(10, cfg.current.interval) * 1000);
+      // onglet caché → 3× moins souvent (économie Vercel)
+      if (!stop) timer = setTimeout(tick, Math.max(30, cfg.current.interval) * (document.hidden ? 3 : 1) * 1000);
     };
     void tick();
     return () => { stop = true; clearTimeout(timer); };

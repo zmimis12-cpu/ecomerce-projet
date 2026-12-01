@@ -16,7 +16,7 @@ export type CallbackRules = { enabled: boolean; delays: number[]; maxAttempts: n
   /** Nombre de bips par alerte */
   alertBeeps: number };
 
-export const CALLBACK_DEFAULTS: CallbackRules = { enabled: true, delays: [30, 120, 240, 1080, 1440], maxAttempts: 6, hourStart: 9, hourEnd: 21, requeueAsNew: true, requeueDays: 15, alertsEnabled: true, alertIntervalSec: 20, alertBeeps: 4 };
+export const CALLBACK_DEFAULTS: CallbackRules = { enabled: true, delays: [30, 120, 240, 1080, 1440], maxAttempts: 6, hourStart: 9, hourEnd: 21, requeueAsNew: true, requeueDays: 15, alertsEnabled: true, alertIntervalSec: 60, alertBeeps: 4 };
 
 export function normalizeCallbackRules(v: unknown): CallbackRules {
   let o = v;
@@ -33,7 +33,7 @@ export function normalizeCallbackRules(v: unknown): CallbackRules {
     requeueAsNew: r.requeueAsNew !== false,
     requeueDays: n(r.requeueDays, CALLBACK_DEFAULTS.requeueDays, 1, 60),
     alertsEnabled: r.alertsEnabled !== false,
-    alertIntervalSec: n(r.alertIntervalSec, CALLBACK_DEFAULTS.alertIntervalSec, 10, 300),
+    alertIntervalSec: n(r.alertIntervalSec, CALLBACK_DEFAULTS.alertIntervalSec, 30, 600),
     alertBeeps: n(r.alertBeeps, CALLBACK_DEFAULTS.alertBeeps, 1, 10),
   };
 }
