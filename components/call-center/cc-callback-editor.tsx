@@ -47,6 +47,19 @@ export function CcCallbackEditor({ initial }: { initial: CallbackRules }) {
         </label>
         <p className="text-[11px] text-muted-foreground">Vérifié toutes les 15 min pendant les heures d’appel. Les tentatives, notes et l’historique sont gardés ; badge « Rappel n° X » dans la liste.</p>
       </div>
+      <div className="rounded-lg border bg-secondary/20 p-3 space-y-2 text-sm">
+        <label className="flex items-center gap-2 font-medium">
+          <input type="checkbox" checked={r.alertsEnabled} onChange={(e) => { setR({ ...r, alertsEnabled: e.target.checked }); setMsg(null); }} />
+          🔔 Alerte sonore + notification chez la confirmatrice (nouvelle commande, commande revenue « Nouvelle », rappel à l’heure)
+        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2"><span>Vérifier toutes les</span>
+            <input type="number" min={10} max={300} className={inp + " w-20"} value={r.alertIntervalSec} onChange={(e) => setR({ ...r, alertIntervalSec: Number(e.target.value) })} /><span>secondes</span></label>
+          <label className="flex items-center gap-2"><span>Bips par alerte</span>
+            <input type="number" min={1} max={10} className={inp + " w-16"} value={r.alertBeeps} onChange={(e) => setR({ ...r, alertBeeps: Number(e.target.value) })} /></label>
+        </div>
+        <p className="text-[11px] text-muted-foreground">La liste se met à jour toute seule (plus besoin d’actualiser). La confirmatrice clique une fois sur 🔔 en bas à droite pour activer le son.</p>
+      </div>
       <div className="flex items-center gap-3">
         <button type="button" disabled={pending}
           onClick={() => run(async () => { const x = await saveCallbackRules(r); setMsg(x.success ? "✓ Enregistré" : `✕ ${x.error}`); })}

@@ -8,9 +8,15 @@ export type CallbackRules = { enabled: boolean; delays: number[]; maxAttempts: n
   /** À l'heure du rappel, la commande « pas de réponse » redevient « Nouvelle » chez la confirmatrice */
   requeueAsNew: boolean;
   /** … seulement si la commande a moins de N jours */
-  requeueDays: number };
+  requeueDays: number;
+  /** Alerte sonore + notification chez la confirmatrice (nouvelle commande / commande revenue « Nouvelle » / rappel à l'heure) */
+  alertsEnabled: boolean;
+  /** Vérification toutes les N secondes (la page se met à jour toute seule) */
+  alertIntervalSec: number;
+  /** Nombre de bips par alerte */
+  alertBeeps: number };
 
-export const CALLBACK_DEFAULTS: CallbackRules = { enabled: true, delays: [30, 120, 240, 1080, 1440], maxAttempts: 6, hourStart: 9, hourEnd: 21, requeueAsNew: true, requeueDays: 15 };
+export const CALLBACK_DEFAULTS: CallbackRules = { enabled: true, delays: [30, 120, 240, 1080, 1440], maxAttempts: 6, hourStart: 9, hourEnd: 21, requeueAsNew: true, requeueDays: 15, alertsEnabled: true, alertIntervalSec: 20, alertBeeps: 4 };
 
 export function normalizeCallbackRules(v: unknown): CallbackRules {
   let o = v;
@@ -26,6 +32,9 @@ export function normalizeCallbackRules(v: unknown): CallbackRules {
     hourEnd: n(r.hourEnd, CALLBACK_DEFAULTS.hourEnd, 1, 24),
     requeueAsNew: r.requeueAsNew !== false,
     requeueDays: n(r.requeueDays, CALLBACK_DEFAULTS.requeueDays, 1, 60),
+    alertsEnabled: r.alertsEnabled !== false,
+    alertIntervalSec: n(r.alertIntervalSec, CALLBACK_DEFAULTS.alertIntervalSec, 10, 300),
+    alertBeeps: n(r.alertBeeps, CALLBACK_DEFAULTS.alertBeeps, 1, 10),
   };
 }
 
