@@ -15,17 +15,26 @@ export async function GET() {
   const db = supabaseAdmin as any;
   const agent = session.role === "call_center_agent";
   const now = new Date().toISOString();
-  let qNew = db.from("orders").select("id").eq("status", "new").order("created_at", { ascending: false }).limit(200);
-  let qDue = db.from("orders").select("id").eq("status", "no_answer").not("callback_scheduled_at", "is", null).lte("callback_scheduled_at", now).limit(200);
+  const cols = "id, order_number, customer_name, customer_phone, customer_city, total_amount, call_attempts, order_items(product_name, quantity)";
+  let qNew = db.from("orders").select(cols).eq("status", "new").order("created_at", { ascending: false }).limit(200);
+  let qDue = db.from("orders").select(cols).eq("status", "no_answer").not("callback_scheduled_at", "is", null).lte("callback_scheduled_at", now).limit(200);
   if (agent) { qNew = qNew.eq("assigned_to", session.authId); qDue = qDue.eq("assigned_to", session.authId); }
   const [{ data: n }, { data: d }, { data: r }] = await Promise.all([
     qNew, qDue, db.from("app_settings").select("value").eq("key", "cc_callback_rules").maybeSingle(),
   ]);
   const rules = normalizeCallbackRules(r?.value);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const item = (x: any) => ({
+    id: x.id, n: x.order_number, name: x.customer_name ?? "", phone: x.customer_phone ?? "", city: x.customer_city ?? "",
+    total: Number(x.total_amount ?? 0), tries: Number(x.call_attempts ?? 0),
+    product: ((x.order_items ?? []) as { product_name: string; quantity: number }[]).map((i) => (i.quantity > 1 ? `${i.quantity}× ` : "") + i.product_name).join(", "),
+  });
   return NextResponse.json({
     ok: true,
     newIds: ((n ?? []) as { id: string }[]).map((x) => x.id),
     dueIds: ((d ?? []) as { id: string }[]).map((x) => x.id),
+    newItems: (n ?? []).slice(0, 20).map(item),
+    dueItems: (d ?? []).slice(0, 20).map(item),
     alerts: { enabled: rules.alertsEnabled, interval: rules.alertIntervalSec, beeps: rules.alertBeeps },
   }, { headers: { "Cache-Control": "no-store" } });
 }
