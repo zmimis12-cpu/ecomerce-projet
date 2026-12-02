@@ -119,6 +119,15 @@ export function CcAlerts({ agent = true }: { agent?: boolean }) {
             setCards((c) => c.filter((o) => n.has(o.id) || d.has(o.id)));
             if (changed) router.refresh();
           }
+          if (!prev && p.alerts.enabled) {
+            // 1er chargement : on affiche tout de suite ce qui attend déjà (sans attendre une nouvelle commande)
+            const now = Date.now();
+            const first: Card[] = [
+              ...(p.dueItems ?? []).map((x) => ({ ...x, kind: "due" as const, at: now })),
+              ...(p.newItems ?? []).map((x) => ({ ...x, kind: (x.tries > 0 ? "rappel" : "new") as Card["kind"], at: now })),
+            ].slice(0, 6);
+            if (first.length) { setCards(first); if (!mutedRef.current) ring(2); }
+          }
           seen.current = { n, d };
         }
       } catch { /* réseau : on réessaie */ }
