@@ -12,7 +12,7 @@ export function ShopLanding(p: {
   title: string; subtitle: string; price: number; oldPrice: number | null; ctaText: string;
   gallery: string[]; images: string[]; groups: Group[]; faq: { q: string; a: string }[];
   form: React.ReactNode; ticker: string[]; trust: string[]; reassure: string; shipText: string;
-  storeName: string; logo?: string; waHref?: string; valueLine?: string; color: string; titleScript?: string;
+  storeName: string; logo?: string; waHref?: string; valueLine?: string; priceNote?: string; galH?: number; color: string; titleScript?: string;
 }) {
   const g = p.gallery.filter(Boolean);
   const cta = (
@@ -42,6 +42,7 @@ export function ShopLanding(p: {
         </span>
       </header>
 
+      {p.galH ? <style>{`@media (max-width:600px){.sh-track img{height:${p.galH}px;aspect-ratio:auto}}`}</style> : null}
       <div className="sh-gal">
         <div className="sh-track" id="sh-track">
           {g.map((src, i) => (
@@ -62,6 +63,7 @@ export function ShopLanding(p: {
           <b>{p.price.toFixed(2)} dh</b>
           {p.oldPrice && p.oldPrice > p.price && <><s>{p.oldPrice.toFixed(2)} dh</s><em>SAVE {Math.round((1 - p.price / p.oldPrice) * 100)}%</em></>}
         </div>
+        {p.priceNote && <p className="sh-pnote">{p.priceNote}</p>}
         {p.countdownEnd && (() => {
           const daily = p.countdownEnd === "daily";
           const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(p.countdownEnd || "");
@@ -131,6 +133,7 @@ const CSS = `
 .sh-brand{text-align:center;font:600 20px/1.1 Georgia,serif;letter-spacing:1px;color:#2b2b2b}.sh-brand img{height:40px;width:auto;display:inline-block}
 .sh-icons{display:flex;gap:12px;justify-content:flex-start;align-items:center}.sh-ico{font-size:20px;color:#333;text-decoration:none}
 .sh-gal{position:relative;padding:0 14px}
+.sh-pnote{margin:-4px 0 10px;font-size:14px;font-weight:700;color:#0a7a3d;text-align:right}
 .sh-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px;background:#fff}
 .sh-track::-webkit-scrollbar{display:none}
 .sh-track img{flex:0 0 100%;width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;scroll-snap-align:center;background:#fff}

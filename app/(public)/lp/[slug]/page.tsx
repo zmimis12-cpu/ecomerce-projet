@@ -447,7 +447,7 @@ export default async function LandingPage({ params }: { params: Promise<{ slug: 
       trust={d.shopTrust.split("|").map((x) => x.trim()).filter(Boolean)}
       reassure={d.shopReassure} shipText={d.freeShip ? (d.freeShipText || "التوصيل") : ""}
       storeName={String(lp.store_name || "HajtekZone")} logo={lp.store_logo_url ? viaCdn(String(lp.store_logo_url)) : undefined}
-      waHref={waHref || undefined} valueLine={d.bmValue || undefined}
+      waHref={waHref || undefined} valueLine={d.bmValue || undefined} priceNote={d.shopPriceNote || undefined} galH={d.shopGalH || 0}
     />
   ) : null;
 

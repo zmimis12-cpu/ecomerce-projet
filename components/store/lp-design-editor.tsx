@@ -157,6 +157,8 @@ export function LpDesignEditor({ initial, pages }: { initial: LpDesignStore; pag
             <L t="SHOP — bandeau défilant en haut (phrases séparées par |)"><input dir="auto" className={field} value={d.shopTicker} onChange={(e) => set("shopTicker", e.target.value)} /></L>
             <L t="SHOP — lignes de confiance sous le formulaire (séparées par |, que des infos vraies)"><input dir="auto" className={field} value={d.shopTrust} onChange={(e) => set("shopTrust", e.target.value)} /></L>
             <L t="SHOP — phrase au-dessus du formulaire"><input dir="auto" className={field} value={d.shopReassure} onChange={(e) => set("shopReassure", e.target.value)} /></L>
+            <L t="SHOP — ligne sous le prix (vide = rien)"><input dir="auto" className={field} value={d.shopPriceNote} onChange={(e) => set("shopPriceNote", e.target.value)} /></L>
+            <L t="SHOP — hauteur max photo mobile (px, 0 = auto)"><input type="number" min={0} max={900} className={field} value={d.shopGalH} onChange={(e) => set("shopGalH", Number(e.target.value) || 0)} /></L>
             <L t="SHOP — couleur des boutons et du prix"><input type="color" className={field} value={d.shopColor} onChange={(e) => set("shopColor", e.target.value)} /></L>
             <L t="SHOP — texte du bouton du formulaire (ex. تأكيد الطلب)"><input dir="auto" className={field} value={d.bmBuyText} onChange={(e) => set("bmBuyText", e.target.value)} /></L>
           </>)}

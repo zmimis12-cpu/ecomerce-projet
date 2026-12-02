@@ -57,7 +57,8 @@ export type LpDesign = {
   bmCountdownText: string;           // « BM2 » : texte au-dessus du compteur
   bmPrivacy: string;                 // « BM2 » : phrase confidentialité sous le formulaire (+ lien politique) — vide = rien
   bmCompare: string;                 // « BM2 » : tableau comparatif — 1re ligne = titre|colonne A|colonne B, puis critère|A|B                 // « BM2 » : texte du bouton vert du formulaire
-  shopTicker: string; shopTrust: string; shopReassure: string; shopColor: string; // « SHOP » : bandeau défilant (|), lignes de confiance (|), phrase au-dessus du formulaire, couleur boutons
+  shopTicker: string; shopTrust: string; shopReassure: string; shopColor: string; shopPriceNote: string; shopGalH: number; // SHOP : ligne sous le prix ; hauteur max photo mobile (0 = auto)
+  // « SHOP » : bandeau défilant (|), lignes de confiance (|), phrase au-dessus du formulaire, couleur boutons
   formFrame: boolean;                // formulaire encadré (bordure verte + bandeau titre)
   formFrameTitle: string;                // texte du bouton commander (court) — le prix s'affiche en petit dessous             // bloc « المجموع » au-dessus du bouton (le total est déjà sur le bouton)        // quantité sous les champs nom / téléphone / ville
   showStoreHeader: boolean;          // logo + menu « القائمة »
@@ -114,7 +115,7 @@ export type LpDesign = {
 
 export const DEFAULT_LP_DESIGN: LpDesign = {
   blocks: LP_BLOCKS.map((b) => ({ key: b.key, on: true })),
-  heroSource: "product", heroImage: "", heroPosition: "top", heroRatio: "auto", heroMaxH: 310, formFirst: true, stickyAlways: true, offerThumbs: true, offersAfterFields: true, showTotalBox: false, submitText: "اطلب الآن", clarityId: "", gadsTag: "", template: "classic", customHtml: "", bmNote: "التوصيل بالمجان والدفع عند الاستلام", bmBadges: "الدفع عند الاستلام|توصيل مجاني|شوف المنتج قبل ما تخلص|توصيل آمن", bmStars: false, bmTitleColor: "#3aa0b4", bmReviewsTitle: "آراء زبنائنا", bmFaqTitle: "الأسئلة الشائعة", bmBuyText: "إضغط هنا للشراء", bmFormPlus: false, bmDemoVideo: "", bmDemoPoster: "", bmChips: "", bmShort: false, bmValue: "", bmAnim: false, bmCountdown: false, bmCountdownEnd: "", bmCountdownDaily: false, bmCountdownText: "⏳ العرض كيسالي من بعد", bmPrivacy: "", bmCompare: "", shopTicker: "🚚 التوصيل لجميع المدن|💵 الدفع عند الاستلام|💬 خدمة العملاء على واتساب", shopTrust: "🚚 التوصيل لجميع مدن المغرب|💵 الدفع عند الاستلام|📦 تقدر تحل الكولية وتشوف المنتج قبل ما تخلص", shopReassure: "عمّر الاستمارة بكل أمان، ما غادي تخلص حتى توصلك الكوموند وتشوفها", shopColor: "#e74c4c", formFrame: true, formFrameTitle: "👇 للطلب عمّر المعلومات ديالك", crossAtBottom: true, showBumps: true, showStoreHeader: true, showTopBar: true, showBadge: true, showDiscount: true,
+  heroSource: "product", heroImage: "", heroPosition: "top", heroRatio: "auto", heroMaxH: 310, formFirst: true, stickyAlways: true, offerThumbs: true, offersAfterFields: true, showTotalBox: false, submitText: "اطلب الآن", clarityId: "", gadsTag: "", template: "classic", customHtml: "", bmNote: "التوصيل بالمجان والدفع عند الاستلام", bmBadges: "الدفع عند الاستلام|توصيل مجاني|شوف المنتج قبل ما تخلص|توصيل آمن", bmStars: false, bmTitleColor: "#3aa0b4", bmReviewsTitle: "آراء زبنائنا", bmFaqTitle: "الأسئلة الشائعة", bmBuyText: "إضغط هنا للشراء", bmFormPlus: false, bmDemoVideo: "", bmDemoPoster: "", bmChips: "", bmShort: false, bmValue: "", bmAnim: false, bmCountdown: false, bmCountdownEnd: "", bmCountdownDaily: false, bmCountdownText: "⏳ العرض كيسالي من بعد", bmPrivacy: "", bmCompare: "", shopTicker: "🚚 التوصيل لجميع المدن|💵 الدفع عند الاستلام|💬 خدمة العملاء على واتساب", shopTrust: "🚚 التوصيل لجميع مدن المغرب|💵 الدفع عند الاستلام|📦 تقدر تحل الكولية وتشوف المنتج قبل ما تخلص", shopReassure: "عمّر الاستمارة بكل أمان، ما غادي تخلص حتى توصلك الكوموند وتشوفها", shopColor: "#e74c4c", shopPriceNote: "", shopGalH: 0, formFrame: true, formFrameTitle: "👇 للطلب عمّر المعلومات ديالك", crossAtBottom: true, showBumps: true, showStoreHeader: true, showTopBar: true, showBadge: true, showDiscount: true,
   showOldPrice: true, showCodBar: true, freeShip: true, freeShipText: "🚚 التوصيل مجاني لجميع المدن", trust3: true, trust3Text: "الدفع|عند الاستلام ; التوصيل|24-72h ; إرجاع|خلال 7 أيام", askAddress: true, addressRequired: false, showWhatsapp: true, showWhatsappFloat: true,
   sticky: true, showFooter: true,
   topBar: "", badge: "عرض خاص", codBar: "🚚 التوصيل لجميع المدن | الدفع عند الاستلام", orderTitle: "🛒 اطلب الآن", orderSub: "",
@@ -160,6 +161,7 @@ export function normalizeDesign(v: Partial<LpDesign> | undefined | null): LpDesi
   const abSlug = str(d.abSlug).trim().replace(/[^\w\u0600-\u06FF-]/g, "");
   const abBaseSlug = str(d.abBaseSlug).trim().replace(/[^\w\u0600-\u06FF-]/g, "");
   const heroMaxH = Math.min(700, Math.max(200, Math.round(Number(d.heroMaxH) || 310)));
-  return { ...d, abPct, abSlug, abBaseSlug, heroPosition, heroRatio, heroMaxH, blocks, tiles, galleryImages, proofImages, angles };
+  const shopGalH = Math.min(900, Math.max(0, Math.round(Number(d.shopGalH) || 0)));
+  return { ...d, abPct, abSlug, abBaseSlug, heroPosition, heroRatio, heroMaxH, shopGalH, blocks, tiles, galleryImages, proofImages, angles };
 }
 
