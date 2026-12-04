@@ -47,7 +47,7 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
               "Photo","Produit","SKU","Pub","Leads","Conf.","Livré","Retourné",
               "Tx Conf","Tx Livr","Coût / Lead","Coût / Livré","CA Total","CA Réel",
               "Profit Est.","Profit Réel (livré)","Marge",
-              "Ads Total","Ads Max Est.","Ads Max Réel","ADS/O",
+              "Ads Total","Marge / livrée","Livrées / cmd","CPA max (0 profit)","CPA cible 50/50","Pub / livrée","ADS/O",
               "Statut"
             ].map((h) => (
               <th key={h} className="text-left px-3 py-2.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
@@ -163,20 +163,32 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
                 </span>
               </td>
 
-              {/* Ads Max Estimation — max spend per lead at 50% delivery break-even */}
+              {/* Marge par livrée avant pub (réelle, sinon fiche) */}
+              <td className="px-3 py-2.5 font-mono whitespace-nowrap font-semibold">
+                {row.marge_par_livree ? fmt(row.marge_par_livree) : <span className="text-muted-foreground">—</span>}
+              </td>
+              {/* Livrées ÷ commandes terminées */}
+              <td className="px-3 py-2.5 font-mono text-center">
+                {row.livrees_par_commande ? `${Math.round(row.livrees_par_commande * 100)}%` : <span className="text-muted-foreground">—</span>}
+              </td>
+              {/* CPA max = pub max par commande reçue pour 0 profit */}
               <td className="px-3 py-2.5 font-mono whitespace-nowrap">
-                {row.ads_max_estimation > 0 ? (
-                  <span className="text-amber-600 font-semibold">{fmt(row.ads_max_estimation)}</span>
+                {row.cpa_breakeven > 0 ? (
+                  <span className={cn("rounded px-1.5 py-0.5 font-bold",
+                    row.cost_per_lead > 0 && row.cost_per_lead <= row.cpa_breakeven ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700")}
+                    title={`Coût / lead actuel ${fmt(row.cost_per_lead)} MAD`}>
+                    {fmt(row.cpa_breakeven)} <span className="text-[9px] font-normal">≈ {(row.cpa_breakeven / 9.82).toFixed(1)}$</span>
+                  </span>
                 ) : <span className="text-muted-foreground">—</span>}
               </td>
-
-              {/* Ads Max Réel — max spend per lead based on real delivery rate */}
+              {/* CPA cible 50/50 */}
+              <td className="px-3 py-2.5 font-mono whitespace-nowrap text-green-700 font-semibold">
+                {row.cpa_cible_5050 > 0 ? <>{fmt(row.cpa_cible_5050)} <span className="text-[9px] font-normal">≈ {(row.cpa_cible_5050 / 9.82).toFixed(1)}$</span></> : <span className="text-muted-foreground">—</span>}
+              </td>
+              {/* Pub par livrée (vert si sous la marge par livrée) */}
               <td className="px-3 py-2.5 font-mono whitespace-nowrap">
                 {row.ads_max_real > 0 ? (
-                  <span className={cn(
-                    "font-semibold",
-                    row.ads_max_real >= row.ads_max_estimation ? "text-green-700" : "text-red-600"
-                  )}>
+                  <span className={cn("font-semibold", row.ads_max_real <= row.marge_par_livree ? "text-green-700" : "text-red-600")}>
                     {fmt(row.ads_max_real)}
                   </span>
                 ) : <span className="text-muted-foreground">—</span>}
@@ -240,7 +252,7 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
             <td className="px-3 py-2.5 font-bold font-mono text-blue-700">
               {fmt(data.reduce((s, r) => s + r.ads_total, 0))}
             </td>
-            <td colSpan={4} /> {/* Ads Max Est + Ads Max Réel + ADS/O + Statut */}
+            <td colSpan={7} /> {/* Marge, Livrées/cmd, CPA max, Cible 50/50, Pub/livrée, ADS/O, Statut */}
           </tr>
         </tfoot>
       </table>

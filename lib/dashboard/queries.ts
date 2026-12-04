@@ -61,6 +61,16 @@ export interface DashboardSummary {
   casa_orders_count:      number;
   net_margin_pct:         number;
   roi:                    number;
+  // ── Calcul e-commerce COD (04/12) ──
+  profit_total_livre:     number; // toutes les livrées (payées + à recevoir) − pub − confirmation − éditeurs
+  marge_par_livree:       number; // DH, avant pub (après produit, emballage, livraison, confirmation, éditeurs)
+  livrees_par_commande:   number; // livrées ÷ commandes terminées (hors commandes encore en cours)
+  cpa_breakeven:          number; // DH de pub max par commande pour 0 profit
+  cpa_cible_5050:         number; // DH : moitié de la marge pour la pub, moitié pour le profit
+  cpa_actuel:             number; // DH : pub ÷ commandes reçues
+  pub_par_livree:         number; // DH : pub ÷ livrées
+  roas:                   number; // CA livré ÷ pub
+  roas_breakeven:         number; // ROAS minimum pour 0 profit
 }
 
 export interface FinanceAnomaly {
@@ -114,6 +124,10 @@ export interface ProductPerformance {
   cost_per_delivered:  number;   // Coût ads par commande livrée
   cost_per_lead:       number;   // Coût ads par lead
   ads_live:            number | null; // Spend live du jour depuis l'API (null = non connecté)
+  marge_par_livree:    number; // DH avant pub (réelle si livrées, sinon fiche)
+  livrees_par_commande: number; // livrées ÷ commandes terminées (0–1)
+  cpa_breakeven:       number; // DH de pub max par commande (0 profit)
+  cpa_cible_5050:      number; // DH : 50 % marge pub / 50 % profit
 }
 
 export interface DailyFinance {
@@ -607,6 +621,25 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
   const transit_count = transitRows.length;
   const pending_orders_count = pendingRows.length;
 
+  // ── Calcul e-commerce COD : break-even et 50/50 ─────────────────────────────
+  // Profit total = TOUTES les livrées (payées + en attente de virement) − pub −
+  // confirmation − éditeurs. (« Profit Net Final » = seulement l'argent déjà versé.)
+  const profit_total_livre = Math.round((true_final_profit + pending_profit) * 100) / 100;
+  const deliveredAll = activeRows.filter((r) => DELIVERED_STATUSES.has(r.status));
+  const margeLivrees = deliveredAll.reduce((s, r) => s + orderMargin(r), 0) - total_call_center_cost - total_editor_cost;
+  const EN_COURS = new Set(["new", "pending", "confirmed", "no_answer", "sent_to_delivery", "in_transit"]);
+  const terminees = rows.filter((r) => !EN_COURS.has(r.status)).length;
+  const nbLivrees = deliveredAll.length;
+  const marge_par_livree = nbLivrees ? Math.round(margeLivrees / nbLivrees) : 0;
+  const livrees_par_commande = terminees ? Math.round(nbLivrees / terminees * 1000) / 1000 : 0;
+  const cpa_breakeven = Math.round(marge_par_livree * livrees_par_commande);
+  const cpa_cible_5050 = Math.round(cpa_breakeven / 2);
+  const cpa_actuel = total_leads ? Math.round(total_ads_spend / total_leads) : 0;
+  const pub_par_livree = nbLivrees ? Math.round(total_ads_spend / nbLivrees) : 0;
+  const caLivre = deliveredAll.reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
+  const roas = total_ads_spend > 0 ? Math.round(caLivre / total_ads_spend * 100) / 100 : 0;
+  const roas_breakeven = margeLivrees > 0 ? Math.round(caLivre / margeLivrees * 100) / 100 : 0;
+
   return {
     total_leads, confirmed_count, sent_to_delivery_count, in_transit_count,
     delivered_count, paid_count, returned_count, refused_count,
@@ -621,6 +654,8 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
     confirmation_rate, cancellation_rate, shipping_rate, delivery_rate, return_rate,
     total_delivery_margin, total_delivery_overcharge, casa_orders_count,
     net_margin_pct, roi,
+    profit_total_livre, marge_par_livree, livrees_par_commande, cpa_breakeven, cpa_cible_5050,
+    cpa_actuel, pub_par_livree, roas, roas_breakeven,
   };
 }
 
@@ -967,10 +1002,22 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
     // = sale_price - (total_cost - ads_cost) = pure margin before ad spend
     // ADS MAX ESTIMÉ = (prix_vente - prix_achat - charges) ÷ 4
     // Marge sans ads = sale_price - total_cost (sans la part ads déjà dans total_cost)
-    const marge_sans_ads = p.sale_price_mad - (p.total_cost_mad - (p.ads_cost_mad ?? 0));
-    const ads_max_estimation = marge_sans_ads > 0
-      ? Math.round(marge_sans_ads / 4)
-      : 0;
+    // ✅ 04/12 : marge par livrée RÉELLE (livrées de la période), sinon fiche
+    // (vente − achat − emballage − livraison − confirmation, SANS pub estimée).
+    const marge_fiche = p.sale_price_mad - Number(p.purchase_price_mad ?? 0) - Number(p.packaging_cost_mad ?? 0)
+      - Number(p.shipping_cost_mad ?? 35) - Number(p.confirmation_cost_mad ?? 0);
+    const marge_sans_ads = delivered_count > 0
+      ? delivered_profit / delivered_count - Number(p.confirmation_cost_mad ?? 0)
+      : marge_fiche;
+    // Livrées ÷ commandes terminées (les commandes encore en cours ne comptent pas)
+    const EN_COURS = new Set(["new", "pending", "confirmed", "no_answer", "sent_to_delivery", "in_transit"]);
+    const terminees = rows.filter((r) => !EN_COURS.has(r.status)).length;
+    const livrees_par_commande = terminees > 0 ? delivered_count / terminees : 0;
+    // Break-even : pub max par commande = marge/livrée × livrées par commande
+    const cpa_breakeven = Math.max(0, Math.round(marge_sans_ads * livrees_par_commande));
+    const cpa_cible_5050 = Math.round(cpa_breakeven / 2);
+    // Pub max par LIVRÉE pour 0 profit = la marge par livrée
+    const ads_max_estimation = marge_sans_ads > 0 ? Math.round(marge_sans_ads) : 0;
 
     // ADS MAX RÉEL = total ads Meta dépensés ÷ nombre livré
     // = coût réel en ads pour chaque commande livrée
@@ -1003,6 +1050,9 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
       performance_status: performance_status as ProductPerformance["performance_status"],
       ads_total, ads_max_estimation, ads_max_real, cost_per_delivered, cost_per_lead,
       ads_live: liveSpendByProduct.get(p.id) ?? null,
+      marge_par_livree: Math.round(marge_sans_ads),
+      livrees_par_commande: Math.round(livrees_par_commande * 1000) / 1000,
+      cpa_breakeven, cpa_cible_5050,
     };
   });
 }
@@ -1026,6 +1076,7 @@ function makeEmptyPerf(
     total_cogs: 0, total_delivery_cost: 0, return_losses: 0, real_margin_pct: 0,
     performance_status: "no_data",
     ads_total: 0, ads_max_estimation: 0, ads_max_real: 0, cost_per_delivered: 0, cost_per_lead: 0, ads_live: null,
+    marge_par_livree: 0, livrees_par_commande: 0, cpa_breakeven: 0, cpa_cible_5050: 0,
   };
 }
 

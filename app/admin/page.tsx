@@ -217,11 +217,37 @@ export default async function AdminDashboardPage({
               <KpiCard label="Profit en attente" value={mad((summary as {pending_profit?:number}).pending_profit ?? 0)}
                 icon={Truck} variant="amber"
                 sub={`${(summary as {pending_orders_count?:number}).pending_orders_count ?? 0} commandes LIVRÉES pas encore payées par Digylog — argent sûr, en attente de virement`} />
+              <KpiCard label="Profit total (toutes livrées)" value={mad(summary.profit_total_livre ?? 0)}
+                variant={(summary.profit_total_livre ?? 0) >= 0 ? "green" : "red"}
+                icon={TrendingUp} highlight
+                sub="Profit Net Final + Profit en attente = toutes les commandes livrées − pub − confirmation − éditeurs" />
               <KpiCard label="En transit (non compté)" value={mad((summary as {transit_margin?:number}).transit_margin ?? 0)}
                 icon={Truck} variant="default"
                 sub={`${(summary as {transit_count?:number}).transit_count ?? 0} commandes encore en route — pas comptées tant qu'elles ne sont pas livrées`} />
               <KpiCard label="Pertes Retours"  value={mad(summary.total_return_losses)}
                 icon={RotateCcw} variant="red" />
+            </div>
+            <div className="rounded-xl border bg-card p-4">
+              <p className="mb-3 text-sm font-semibold">Calcul e-commerce COD — break-even et 50/50</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <KpiCard label="Marge / livrée (avant pub)" value={mad(summary.marge_par_livree ?? 0)}
+                  sub="Vente − produit − emballage − livraison − confirmation − éditeurs" />
+                <KpiCard label="Livrées / commande" value={`${Math.round((summary.livrees_par_commande ?? 0) * 100)} %`}
+                  sub="Livrées ÷ commandes terminées (hors commandes encore en cours)" />
+                <KpiCard label="CPA max (0 profit)" value={mad(summary.cpa_breakeven ?? 0)} variant="amber"
+                  sub={`Pub max par commande reçue = marge × livrées/cmd (≈ ${((summary.cpa_breakeven ?? 0) / 9.82).toFixed(1)} $)`} />
+                <KpiCard label="CPA cible 50/50" value={mad(summary.cpa_cible_5050 ?? 0)} variant="green"
+                  sub={`Moitié de la marge pour la pub, moitié profit (≈ ${((summary.cpa_cible_5050 ?? 0) / 9.82).toFixed(1)} $)`} />
+                <KpiCard label="CPA actuel" value={mad(summary.cpa_actuel ?? 0)}
+                  variant={(summary.cpa_actuel ?? 0) <= (summary.cpa_breakeven ?? 0) ? "green" : "red"}
+                  sub={`Pub ÷ commandes reçues (≈ ${((summary.cpa_actuel ?? 0) / 9.82).toFixed(1)} $)`} />
+                <KpiCard label="Pub / livrée" value={mad(summary.pub_par_livree ?? 0)}
+                  variant={(summary.pub_par_livree ?? 0) <= (summary.marge_par_livree ?? 0) ? "green" : "red"}
+                  sub="Pub ÷ livrées — doit rester sous la marge / livrée" />
+                <KpiCard label="ROAS (CA livré ÷ pub)" value={String(summary.roas ?? 0)}
+                  variant={(summary.roas ?? 0) >= (summary.roas_breakeven ?? 0) ? "green" : "red"}
+                  sub={`Break-even : ${summary.roas_breakeven ?? 0} · cible 50/50 : ${((summary.roas_breakeven ?? 0) * 2).toFixed(2)}`} />
+              </div>
             </div>
             {adSpendByPlatform && adSpendByPlatform.rows.length > 0 && (
               <AdSpendByPlatform rows={adSpendByPlatform.rows} grandTotal={adSpendByPlatform.grand_total} />
