@@ -111,13 +111,18 @@ async function syncMetaAdInsightsFor(acc: string, token: string, since: string, 
   const url = new URL(`${META_BASE}/${acc}/insights`);
   url.searchParams.set("level", "ad");
   url.searchParams.set("time_increment", "1");
-  url.searchParams.set("fields", "ad_id,ad_name,campaign_id,campaign_name,impressions,clicks,inline_link_clicks,spend,actions,video_thruplay_watched_actions,date_start");
+  url.searchParams.set("fields", "ad_id,ad_name,adset_id,campaign_id,campaign_name,account_currency,impressions,clicks,inline_link_clicks,spend,actions,video_thruplay_watched_actions,date_start");
   url.searchParams.set("time_range", JSON.stringify({ since, until }));
   url.searchParams.set("limit", "500");
   url.searchParams.set("access_token", s.access_token);
 
   const rows: Row[] = [];
   const now = new Date().toISOString();
+  // ✅ 04/12 : détail pub par compte/campagne/ad set/pub/jour, devise + taux conservés
+  const { loadAttribution, upsertSpendDetail } = await import("@/lib/finance/ad-attribution");
+  const attribute = await loadAttribution();
+  const fxInfo = await getUsdToMad();
+  const details: import("@/lib/finance/ad-attribution").SpendDetailRow[] = [];
   let next: string | undefined = url.toString();
   for (let guard = 0; next && guard < 20; guard++) {
     const res: Response = await fetch(next, { cache: "no-store" });
@@ -144,10 +149,21 @@ async function syncMetaAdInsightsFor(acc: string, token: string, since: string, 
         spend_mad: Math.round(Number(r.spend ?? 0) * usdToMad * taxFactorFor(String(r.date_start), taxCfg) * 100) / 100,
         updated_at: now,
       });
+      const cur = String(r.account_currency ?? "USD");
+      const fx = cur === "MAD" ? 1 : usdToMad * taxFactorFor(String(r.date_start), taxCfg);
+      details.push({
+        platform: "meta", account_id: acc, campaign_id: String(r.campaign_id ?? ""), campaign_name: (r.campaign_name as string) ?? null,
+        adset_id: String(r.adset_id ?? ""), ad_id: String(r.ad_id), spend_date: String(r.date_start), currency: cur,
+        spend_original: Number(r.spend ?? 0), fx_rate: Math.round(fx * 10000) / 10000,
+        fx_source: cur === "MAD" ? "aucune conversion" : `${fxInfo.source} (taux du jour de la synchro)`,
+        spend_mad: Math.round(Number(r.spend ?? 0) * fx * 100) / 100,
+        ...attribute("meta", String(r.campaign_id ?? ""), (r.campaign_name as string) ?? null),
+      });
     }
     next = json.paging?.next;
   }
   await upsertRows(rows);
+  await upsertSpendDetail(details.filter((d) => d.spend_original > 0)).catch((e) => console.error("ad_spend_detail", e));
   const linked = await autoLink(rows);
   const meta = await syncMetaAdMeta(acc, s.access_token).catch((e) => ({ ok: false, error: String(e) }));
   return { ok: true, rows: rows.length, linked, meta, adIds: [...new Set(rows.map((r) => r.ad_id))] };

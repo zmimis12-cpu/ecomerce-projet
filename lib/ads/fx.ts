@@ -53,8 +53,16 @@ export async function getUsdToMad(day?: string): Promise<{ rate: number; base: n
 }
 
 async function getUsdToMadBase(): Promise<{ rate: number; market: number; feePct: number; source: string }> {
-  const [cached, fee] = await Promise.all([readSetting(CACHE_KEY), readSetting("meta_bank_fee_pct")]);
+  const [cached, fee, usdt] = await Promise.all([readSetting(CACHE_KEY), readSetting("meta_bank_fee_pct"), readSetting("fx_usdt_mad")]);
   const feePct = Number(fee?.value ?? 0) || 0;
+
+  // ✅ 04/12 : Zack paie la pub en USDT → si le prix réel d'1 USDT en DH est saisi
+  // (app_settings fx_usdt_mad, réglable dans l'admin Finance), c'est LUI qui sert.
+  const usdtRate = Number(usdt?.value ?? 0) || 0;
+  if (usdtRate > 5 && usdtRate < 20) {
+    const rate = Math.round(usdtRate * (1 + feePct / 100) * 10000) / 10000;
+    return { rate, market: usdtRate, feePct, source: "usdt" };
+  }
 
   let market = Number(cached?.value) || 0;
   let source = "cache";

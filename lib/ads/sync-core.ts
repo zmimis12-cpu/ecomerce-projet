@@ -249,6 +249,21 @@ async function syncTikTokAdSpendOneRange(dateFrom: string, dateTo: string) {
     }
   }
 
+  // ✅ 04/12 : comme Meta (19/11), mot du nom de campagne → produit (« BARBECUE – … »).
+  // Avant : seulement le SKU → les campagnes TikTok partaient en « non attribué » depuis le 23/11.
+  const { loadCampaignKeywordMap, productByCampaignKeyword } = await import("./matcher");
+  const kwMap = await loadCampaignKeywordMap();
+  for (const campaign of result.campaigns) {
+    if (campaign.spend === 0 || manualMap.has(campaign.campaign_id)) continue;
+    const pid = productByCampaignKeyword(campaign.campaign_name, kwMap);
+    if (!pid) continue;
+    manualMap.set(campaign.campaign_id, pid);
+    const existing = spendByProduct.get(pid) ?? { spend: 0, campaign_names: [] };
+    existing.spend += campaign.spend;
+    existing.campaign_names.push(campaign.campaign_name);
+    spendByProduct.set(pid, existing);
+  }
+
   const assignedCampaignIds = new Set(manualMap.keys());
   const unassignedCampaigns = result.campaigns.filter((c) => !assignedCampaignIds.has(c.campaign_id) && c.spend > 0);
   const { matches } = matchCampaignsToProducts(productList, unassignedCampaigns);

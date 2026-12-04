@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test:finance": "tsx --test lib/finance/engine.test.ts"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

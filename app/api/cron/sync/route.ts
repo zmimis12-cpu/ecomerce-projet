@@ -86,6 +86,8 @@ export async function GET(req: NextRequest) {
     result.metaInsights   = await safe(() => syncMetaAdInsights(from, days[0]));
     result.tiktokInsights = await safe(() => syncTikTokAdInsights(from, days[0]));
     result.creativeStatuses = await safe(() => syncCreativeStatuses());
+    // ✅ 04/12 : fige la fiche financière des nouvelles commandes (coûts non rétroactifs)
+    result.costSnapshot = await safe(async () => (await import("@/lib/finance/snapshot")).snapshotMissingCosts());
     // Règles automatiques (protection contre les pertes)
     result.adRules = await safe(() => runAdRules());
     // Lancements en attente (vidéos en cours de traitement chez Meta)
