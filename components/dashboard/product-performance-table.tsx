@@ -88,8 +88,8 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
                 <span className={cn(
                   "ms-1.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-semibold",
                   row.is_real_ad_spend ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-500"
-                )} title={row.is_real_ad_spend ? "Synchronisé depuis Meta Ads" : "Estimation manuelle"}>
-                  {row.is_real_ad_spend ? "réel" : "est."}
+                )} title={row.is_real_ad_spend ? "Dépense réelle synchronisée (Meta / Google / TikTok)" : "Aucune dépense synchronisée sur la période"}>
+                  {row.is_real_ad_spend ? "réel" : "0 synchro"}
                 </span>
               </td>
               <td className="px-3 py-2.5 font-mono text-center">{row.lead_count}</td>
@@ -101,16 +101,18 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
                   "font-semibold",
                   row.confirmation_rate >= 50 ? "text-green-700" : "text-amber-600"
                 )}>
-                  {row.confirmation_rate}%
+                  {row.lead_count === 0 ? "N/A" : `${row.confirmation_rate}%`}
                 </span>
               </td>
               <td className="px-3 py-2.5 font-mono text-center">
+                {row.finished_count === 0 ? <span className="text-muted-foreground">N/A</span> : (
                 <span className={cn(
                   "font-semibold",
+                  row.finished_count < 10 ? "text-muted-foreground" :
                   row.delivery_rate >= 70 ? "text-green-700" : "text-amber-600"
-                )}>
-                  {row.delivery_rate}%
-                </span>
+                )} title={row.finished_count < 10 ? "Moins de 10 colis terminés : taux pas encore fiable" : undefined}>
+                  {row.delivery_rate}%{row.finished_count < 10 ? " ⚠" : ""}
+                </span>)}
                 <div className="text-[9px] text-muted-foreground whitespace-nowrap">{row.delivered_count}/{row.finished_count} terminés{row.en_cours_count > 0 ? ` · ${row.en_cours_count} en cours` : ""}</div>
               </td>
               {/* Coût pub par lead */}

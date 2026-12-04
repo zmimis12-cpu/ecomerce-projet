@@ -49,8 +49,8 @@ export function KpiCard({ label, value, sub, icon: Icon, variant = "default", hi
 }
 
 // Rate badge — shows % with color coding
-export function RateBadge({ rate, label, threshold = 50 }: { rate: number; label: string; threshold?: number }) {
-  const good = rate >= threshold;
+export function RateBadge({ rate, label, threshold = 50, note, na }: { rate: number; label: string; threshold?: number; note?: string; na?: boolean }) {
+  const good = !na && rate >= threshold;
   return (
     <div className={cn(
       "rounded-xl border p-4 space-y-2 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md",
@@ -59,9 +59,10 @@ export function RateBadge({ rate, label, threshold = 50 }: { rate: number; label
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</p>
       <div className="flex items-end gap-1">
         <span className={cn("text-2xl font-bold", good ? "text-green-700" : "text-amber-700")}>
-          {rate.toFixed(1)}%
+          {na ? "N/A" : `${rate.toFixed(1)}%`}
         </span>
       </div>
+      {note && <p className="text-[11px] text-muted-foreground">{note}</p>}
       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
         <div
           className={cn("h-full rounded-full transition-all", good ? "bg-green-500" : "bg-amber-500")}

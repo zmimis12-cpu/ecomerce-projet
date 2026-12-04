@@ -71,6 +71,11 @@ export interface DashboardSummary {
   pub_par_livree:         number; // DH : pub ÷ livrées
   roas:                   number; // CA livré ÷ pub
   roas_breakeven:         number; // ROAS minimum pour 0 profit
+  finished_ship_count:    number; // colis clôturés (livrés + retours + perdus)
+  open_ship_count:        number; // colis expédiés encore en route
+  delivered_over_shipped: number | null; // % livrés ÷ expédiés à date
+  delivered_over_leads:   number | null; // % livrés ÷ leads
+  maturation_rate:        number | null; // % colis clôturés ÷ expédiés
 }
 
 export interface FinanceAnomaly {
@@ -327,9 +332,13 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
   const no_answer_count          = rows.filter((r) => r.status === "no_answer").length;
   const cancelled_count          = rows.filter((r) => r.status === "cancelled").length;
 
-  const estimated_revenue   = activeRows.reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
+  // ✅ 04/12 audit : CA/profit potentiels = commandes encore vivantes (hors annulées,
+  // refusées au téléphone, retournées/refusées à la livraison)
+  const DEAD_STATUSES = new Set(["refused", "returned", "refused_delivery"]);
+  const potentialRows = activeRows.filter((r) => !DEAD_STATUSES.has(r.status));
+  const estimated_revenue   = potentialRows.reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
   const real_revenue        = activeRows.filter((r) => r.is_paid).reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
-  const estimated_profit    = activeRows.reduce((s, r) => s + (r.estimated_profit ?? 0), 0);
+  const estimated_profit    = potentialRows.reduce((s, r) => s + (r.estimated_profit ?? 0), 0);
   const real_profit         = activeRows.filter((r) => r.is_paid).reduce((s, r) => s + (r.real_profit_mad ?? 0), 0);
   const total_cogs          = activeRows.reduce((s, r) => s + (r.cogs_total ?? 0), 0);
   const total_delivery_cost = activeRows.reduce((s, r) => s + (r.delivery_cost_real_mad ?? 0), 0);
@@ -658,6 +667,11 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
     net_margin_pct, roi,
     profit_total_livre, marge_par_livree, livrees_par_commande, cpa_breakeven, cpa_cible_5050,
     cpa_actuel, pub_par_livree, roas, roas_breakeven,
+    finished_ship_count: finished_count,
+    open_ship_count: Math.max(0, shipped_count - finished_count),
+    delivered_over_shipped: shipped_count ? Math.round(delivered_count / shipped_count * 1000) / 10 : null,
+    delivered_over_leads: total_leads ? Math.round(delivered_count / total_leads * 1000) / 10 : null,
+    maturation_rate: shipped_count ? Math.round(finished_count / shipped_count * 1000) / 10 : null,
   };
 }
 
@@ -944,9 +958,13 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
     const refusal_rate = shipped_count > 0               // Taux de retour
       ? Math.round(returned_count / shipped_count * 1000) / 10 : 0;
 
-    const total_revenue    = activeRows.reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
+    // ✅ 04/12 audit : CA potentiel / profit estimé = commandes encore vivantes seulement
+    // (avant : les refus au téléphone et les retours étaient comptés dans le CA Total)
+    const DEAD = new Set(["refused", "returned", "refused_delivery"]);
+    const potentialRows = activeRows.filter((r) => !DEAD.has(r.status));
+    const total_revenue    = potentialRows.reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
     const real_revenue     = activeRows.filter((r) => r.is_paid).reduce((s, r) => s + (r.total_amount_mad ?? 0), 0);
-    const estimated_profit = activeRows.reduce((s, r) => s + (r.estimated_profit ?? 0), 0);
+    const estimated_profit = potentialRows.reduce((s, r) => s + (r.estimated_profit ?? 0), 0);
     const total_cogs       = activeRows.reduce((s, r) => s + (r.cogs_total ?? 0), 0);
     const total_delivery_cost = activeRows.reduce((s, r) => s + (r.delivery_cost_real_mad ?? 0), 0);
     const return_losses    = activeRows.reduce((s, r) => s + (r.return_cost_mad ?? 0), 0);
@@ -956,7 +974,7 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
     // field was a one-time estimate; the synced value reflects what was
     // actually spent during the selected period.
     const realAdSpend   = realAdSpendByProduct.get(p.id);
-    const adsCostToUse  = realAdSpend ?? p.ads_cost_mad ?? 0;
+    const adsCostToUse  = realAdSpend ?? 0; // jamais d estimation
     const is_real_ad_spend = realAdSpend !== undefined;
 
     // real_profit_mad stored on each order already nets out the product's
@@ -983,7 +1001,8 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
       ? Math.round(delivered_profit / delivered_revenue * 1000) / 10 : 0;
 
     // Statut = profit des livrées MOINS la pub de la période
-    const net_after_ads = delivered_profit - (is_real_ad_spend ? adsCostToUse : (p.ads_cost_mad ?? 0) * lead_count);
+    // ✅ 04/12 audit : plus jamais de pub inventée (ads_cost_mad × leads) — sans synchro = 0 réel
+    const net_after_ads = delivered_profit - (is_real_ad_spend ? adsCostToUse : 0);
     const performance_status =
       lead_count === 0 ? "no_data" :
       net_after_ads < 0 ? "losing" :
@@ -996,9 +1015,7 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
       : 30;
 
     // Total ads spend for this product (real from platform API or manual estimate × leads)
-    const ads_total = is_real_ad_spend
-      ? adsCostToUse
-      : (p.ads_cost_mad ?? 0) * lead_count;
+    const ads_total = is_real_ad_spend ? adsCostToUse : 0;
 
     // Profit sans ads = what's left after ALL costs except ads
     // = sale_price - (total_cost - ads_cost) = pure margin before ad spend
@@ -1070,7 +1087,7 @@ function makeEmptyPerf(
     image_url: imageUrl,
     sale_price_mad: p.sale_price_mad, total_cost_mad: p.total_cost_mad,
     unit_profit: p.estimated_profit_mad,
-    ads_cost_mad: realAdSpend ?? p.ads_cost_mad,
+    ads_cost_mad: realAdSpend ?? 0,
     is_real_ad_spend: realAdSpend !== undefined,
     lead_count: 0, confirmed_count: 0, cancelled_after_confirm: 0, shipped_count: 0,
     delivered_count: 0, returned_count: 0, refused_count: 0,

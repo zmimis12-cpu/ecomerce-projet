@@ -153,8 +153,12 @@ export default async function AdminDashboardPage({
                 icon={RotateCcw} variant={summary.returned_count > 0 ? "red" : "default"} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <RateBadge rate={summary.confirmation_rate} label="Taux de Confirmation" threshold={50} />
-              <RateBadge rate={summary.delivery_rate}     label="Taux de Livraison"    threshold={70} />
+              <RateBadge rate={summary.confirmation_rate} label="Taux de Confirmation" threshold={50}
+                na={summary.total_leads === 0}
+                note={`${summary.confirmed_count} confirmés / ${summary.total_leads} leads`} />
+              <RateBadge rate={summary.delivery_rate}     label="Taux de Livraison (colis clôturés)" threshold={70}
+                na={(summary.finished_ship_count ?? 0) === 0}
+                note={`${summary.delivered_count}/${summary.finished_ship_count ?? 0} clôturés · ${summary.open_ship_count ?? 0} encore en route${(summary.finished_ship_count ?? 0) < 10 ? " · ⚠ pas encore fiable" : ""} — livrés/expédiés à date ${summary.delivered_over_shipped ?? "N/A"}% · livrés/leads ${summary.delivered_over_leads ?? "N/A"}% · maturation ${summary.maturation_rate ?? "N/A"}%`} />
             </div>
           </section>
 
