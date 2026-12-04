@@ -128,6 +128,8 @@ export interface ProductPerformance {
   livrees_par_commande: number; // livrées ÷ commandes terminées (0–1)
   cpa_breakeven:       number; // DH de pub max par commande (0 profit)
   cpa_cible_5050:      number; // DH : 50 % marge pub / 50 % profit
+  en_cours_count:      number; // commandes pas encore terminées (nouvelles, confirmées, en route…)
+  finished_count:      number; // colis terminés (livrés + retours + perdus)
 }
 
 export interface DailyFinance {
@@ -1053,6 +1055,7 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
       marge_par_livree: Math.round(marge_sans_ads),
       livrees_par_commande: Math.round(livrees_par_commande * 1000) / 1000,
       cpa_breakeven, cpa_cible_5050,
+      en_cours_count: rows.length - terminees, finished_count,
     };
   });
 }
@@ -1077,6 +1080,7 @@ function makeEmptyPerf(
     performance_status: "no_data",
     ads_total: 0, ads_max_estimation: 0, ads_max_real: 0, cost_per_delivered: 0, cost_per_lead: 0, ads_live: null,
     marge_par_livree: 0, livrees_par_commande: 0, cpa_breakeven: 0, cpa_cible_5050: 0,
+    en_cours_count: 0, finished_count: 0,
   };
 }
 

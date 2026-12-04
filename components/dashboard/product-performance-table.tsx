@@ -111,6 +111,7 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
                 )}>
                   {row.delivery_rate}%
                 </span>
+                <div className="text-[9px] text-muted-foreground whitespace-nowrap">{row.delivered_count}/{row.finished_count} terminés{row.en_cours_count > 0 ? ` · ${row.en_cours_count} en cours` : ""}</div>
               </td>
               {/* Coût pub par lead */}
               <td className="px-3 py-2.5 font-mono whitespace-nowrap">
@@ -120,7 +121,7 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
               </td>
               {/* Coût pub par commande LIVRÉE — vert si ≤ budget max estimé */}
               <td className="px-3 py-2.5 font-mono whitespace-nowrap">
-                {row.cost_per_delivered > 0 ? (
+                {row.cost_per_delivered > 0 ? (<>
                   <span
                     className={cn(
                       "rounded px-1.5 py-0.5 font-bold",
@@ -133,7 +134,12 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
                   >
                     {fmt(row.cost_per_delivered)} <span className="text-[9px] font-normal">MAD</span>
                   </span>
-                ) : (
+                  {row.en_cours_count > 0 && (
+                    <div className="text-[9px] text-amber-600 whitespace-nowrap" title="Pub ÷ livrées déjà arrivées : baisse quand les commandes en cours seront livrées">
+                      ⏳ {row.en_cours_count} en cours — pas final
+                    </div>
+                  )}
+                </>) : (
                   <span className="text-muted-foreground" title="Aucune commande livrée ou aucune dépense pub">—</span>
                 )}
               </td>
