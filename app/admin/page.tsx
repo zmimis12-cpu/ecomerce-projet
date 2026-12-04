@@ -217,10 +217,6 @@ export default async function AdminDashboardPage({
               <KpiCard label="Profit en attente" value={mad((summary as {pending_profit?:number}).pending_profit ?? 0)}
                 icon={Truck} variant="amber"
                 sub={`${(summary as {pending_orders_count?:number}).pending_orders_count ?? 0} commandes LIVRÉES pas encore payées par Digylog — argent sûr, en attente de virement`} />
-              <KpiCard label="Profit total (toutes livrées)" value={mad(summary.profit_total_livre ?? 0)}
-                variant={(summary.profit_total_livre ?? 0) >= 0 ? "green" : "red"}
-                icon={TrendingUp} highlight
-                sub="Profit Net Final + Profit en attente = toutes les commandes livrées − pub − confirmation − éditeurs" />
               <KpiCard label="En transit (non compté)" value={mad((summary as {transit_margin?:number}).transit_margin ?? 0)}
                 icon={Truck} variant="default"
                 sub={`${(summary as {transit_count?:number}).transit_count ?? 0} commandes encore en route — pas comptées tant qu'elles ne sont pas livrées`} />
