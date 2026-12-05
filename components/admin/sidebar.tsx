@@ -82,6 +82,7 @@ const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/ads/stats",     label: "Stats pubs",        icon: BarChart3 },
       { href: "/admin/ads/launch",    label: "Lancer campagne",   icon: Rocket },
       { href: "/admin/ads/rules",     label: "Règles auto pub",   icon: Wand2 },
+      { href: "/admin/ads/commentaires", label: "Réponse commentaires", icon: Wand2 },
       { href: "/admin/ads/tiktok",    label: "Dépenses TikTok",   icon: Music2 },
       { href: "/admin/landing-pages", label: "Landing pages",     icon: Globe },
       { href: "/admin/store",         label: "Boutique",          icon: Store },
