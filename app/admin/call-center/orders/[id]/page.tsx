@@ -13,6 +13,7 @@ import type { CallResult } from "@/types/call-center";
 import { MessageCircle, Truck } from "lucide-react";
 import { CcCustomerEdit } from "@/components/call-center/cc-customer-edit";
 import { CcQtyEdit } from "@/components/call-center/cc-qty-edit";
+import { CcDuplicateBox } from "@/components/call-center/cc-duplicate-box";
 import { qtyPriceTable } from "@/lib/call-center/qty-price";
 import { DigylogStatusBadge } from "@/components/orders/digylog-status-badge";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -69,6 +70,13 @@ export default async function CCOrderCallPage({ params }: { params: Promise<{ id
     order: order.order_number, tracking: ox.delivery_tracking_number ?? "",
   };
 
+  // Doublon probable (même client, même produit) : commande d'origine
+  const dx = order as unknown as { is_duplicate?: boolean | null; duplicate_of?: string | null; metadata?: { dup_reason?: string } | null };
+  const { data: origRow } = dx.is_duplicate && dx.duplicate_of
+    ? await supabaseAdmin.from("orders").select("order_number, status").eq("id", dx.duplicate_of).maybeSingle()
+    : { data: null };
+  const orig = origRow as { order_number: string; status: string } | null;
+
   return (
     <div className="max-w-2xl mx-auto space-y-5">
       {/* Breadcrumb */}
@@ -96,6 +104,11 @@ export default async function CCOrderCallPage({ params }: { params: Promise<{ id
           </span>
         )}
       </div>
+
+      {dx.is_duplicate && (
+        <CcDuplicateBox orderId={id} origId={dx.duplicate_of ?? null} origNumber={orig?.order_number ?? null} origStatus={orig?.status ?? null}
+          reason={dx.metadata?.dup_reason ?? null} canAct={["new", "pending", "no_answer", "confirmed"].includes(order.status)} />
+      )}
 
       {/* Customer info */}
       <div className="rounded-xl border bg-card p-5 space-y-3">

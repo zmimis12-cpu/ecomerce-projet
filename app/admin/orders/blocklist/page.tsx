@@ -3,13 +3,15 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { loadBlocklist, BLOCK_IP_DAYS } from "@/lib/orders/blocklist";
 import { UnblockButton } from "./unblock-button";
+import { loadDupRules } from "@/lib/orders/dup-rules";
+import { saveDupRules } from "@/lib/orders/blocklist-actions";
 
 export const metadata: Metadata = { title: "Liste noire" };
 export const dynamic = "force-dynamic";
 
 export default async function BlocklistPage() {
   await requireRole(["super_admin", "admin", "manager"]);
-  const entries = await loadBlocklist();
+  const [entries, dup] = await Promise.all([loadBlocklist(), loadDupRules()]);
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div>
@@ -33,6 +35,14 @@ export default async function BlocklistPage() {
           </div>
         ))}
       </div>
+      <form action={saveDupRules} className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+        <h2 className="font-bold">🔁 Anti-doublon (même client, même produit, autre numéro)</h2>
+        <p className="text-xs text-muted-foreground">Signes : même appareil (cookie Meta), même IP + même navigateur, ou même nom + même ville, sur une commande encore en cours du même produit. La commande est créée mais marquée « Doublon probable » (pas de Purchase Meta) ; la confirmatrice choisit Fusionner ou Garder. Un autre produit passe normalement.</p>
+        <label className="flex items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={dup.enabled} /> Détection active</label>
+        <label className="flex items-center gap-2"><input type="checkbox" name="pageCheck" defaultChecked={dup.pageCheck} /> Sur la LP : si le client revient (même téléphone), afficher « عندك طلب ديجا » au lieu du formulaire</label>
+        <label className="flex items-center gap-2">Fenêtre <input type="number" name="days" min={1} max={60} defaultValue={dup.days} className="w-16 rounded border px-2 py-1" /> jours</label>
+        <button className="rounded-lg bg-primary px-4 py-1.5 text-primary-foreground">Enregistrer</button>
+      </form>
       <Link href="/admin/orders" className="text-sm text-primary hover:underline">← Commandes</Link>
     </div>
   );

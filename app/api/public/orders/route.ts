@@ -278,6 +278,41 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // ── 5b. Même client, même produit, autre numéro (FB ↔ Insta, panier abandonné…) ──
+  // Signes : même appareil (cookie _fbp Meta), même IP + même navigateur, ou même nom + même ville.
+  // La commande est créée quand même mais signalée « doublon probable » (pas de Purchase).
+  let dupReason: string | null = isDuplicate ? "même téléphone" : null;
+  let dupOfNumber: string | null = null;
+  if (!isDuplicate) {
+    try {
+      const { loadDupRules, dupName, DUP_DEAD } = await import("@/lib/orders/dup-rules");
+      const rules = await loadDupRules();
+      if (rules.enabled) {
+        const since = new Date(Date.now() - rules.days * 86400_000).toISOString();
+        const ua = request.headers.get("user-agent")?.slice(0, 255) ?? "";
+        const fbp = typeof body.meta_fbp === "string" && body.meta_fbp.startsWith("fb.") ? body.meta_fbp : null;
+        const nm = dupName(String(customer_name));
+        const base = () => supabaseAdmin.from("orders").select("id, order_number, created_at")
+          .gte("created_at", since).not("status", "in", DUP_DEAD).limit(20);
+        const [byFbp, byIp, byName] = await Promise.all([
+          fbp ? base().eq("meta_fbp", fbp) : Promise.resolve({ data: [] }),
+          ua && !ua.startsWith("GestionPro") ? base().eq("ip_hash", hashIp(ip)).eq("user_agent", ua) : Promise.resolve({ data: [] }),
+          nm ? base().ilike("customer_name", nm).ilike("customer_city", String(customer_city).trim()) : Promise.resolve({ data: [] }),
+        ]);
+        const cand = new Map<string, { n: string; why: string[] }>();
+        const add = (rows: unknown, why: string) => { for (const r of (rows ?? []) as { id: string; order_number: string }[]) {
+          const c = cand.get(r.id) ?? { n: r.order_number, why: [] }; c.why.push(why); cand.set(r.id, c); } };
+        add(byFbp.data, "même appareil"); add(byIp.data, "même IP + navigateur"); add(byName.data, "même nom + ville");
+        if (cand.size) {
+          const { data: hit } = await supabaseAdmin.from("order_items").select("order_id")
+            .eq("product_id", p.id).in("order_id", [...cand.keys()]).limit(1);
+          const oid = (hit?.[0] as { order_id: string } | undefined)?.order_id;
+          if (oid) { isDuplicate = true; duplicateOfId = oid; dupOfNumber = cand.get(oid)!.n; dupReason = cand.get(oid)!.why.join(" · "); }
+        }
+      }
+    } catch { /* ne bloque jamais la commande */ }
+  }
+
   // ── 6. Auto-assign agent ──────────────────────────────────────────────────────
   // agentId déjà récupéré en parallèle plus haut
 
@@ -298,7 +333,8 @@ export async function POST(request: NextRequest) {
       total_amount_mad:  subtotal,
       source:            "landing_page",
       landing_page_slug: pslug || p.slug,
-      notes:             ([notesWithVariants.trim(), honeypotHit ? "⚠️ champ anti-robot rempli (à vérifier)" : ""].filter(Boolean).join(" — ")) || null,
+      notes:             ([notesWithVariants.trim(), honeypotHit ? "⚠️ champ anti-robot rempli (à vérifier)" : "",
+                           dupOfNumber ? `🔁 Doublon probable de ${dupOfNumber} (${dupReason})` : ""].filter(Boolean).join(" — ")) || null,
       import_source:     "landing_page",
       assigned_to:       agentId,
       ip_hash:           hashIp(ip),
@@ -317,11 +353,14 @@ export async function POST(request: NextRequest) {
       tiktok_client_ua:  request.headers.get("user-agent")?.slice(0, 255) ?? null,
       creative_id:       creativeId,
       creative_code:     creativeCode,
-      ...(body.tracking && typeof body.tracking === "object"
-        ? { metadata: Object.fromEntries(Object.entries(body.tracking as Record<string, unknown>)
-            .filter(([k, v]) => ["gclid", "gbraid", "wbraid", "utm_source", "utm_campaign"].includes(k) && typeof v === "string")
-            .map(([k, v]) => [k, String(v).slice(0, 200)])) }
-        : {}),
+      metadata: {
+        ...(body.tracking && typeof body.tracking === "object"
+          ? Object.fromEntries(Object.entries(body.tracking as Record<string, unknown>)
+              .filter(([k, v]) => ["gclid", "gbraid", "wbraid", "utm_source", "utm_campaign"].includes(k) && typeof v === "string")
+              .map(([k, v]) => [k, String(v).slice(0, 200)]))
+          : {}),
+        ...(isDuplicate && dupReason ? { dup_reason: dupReason } : {}),
+      },
     } as never)
     .select("id, order_number")
     .single();
@@ -364,6 +403,12 @@ export async function POST(request: NextRequest) {
     await supabaseAdmin.from("abandoned_carts" as never)
       .update({ status: "converted", order_id: orderId, updated_at: new Date().toISOString() } as never)
       .eq("customer_phone", normalizedPhone).eq("product_id", p.id).in("status", ["pending", "called"]);
+    // Même appareil, autre numéro tapé avant → ce panier n'est pas à rappeler (sinon 2e commande en double)
+    if (typeof body.meta_fbp === "string" && body.meta_fbp.startsWith("fb.")) {
+      await supabaseAdmin.from("abandoned_carts" as never)
+        .update({ status: "converted", order_id: orderId, updated_at: new Date().toISOString() } as never)
+        .eq("payload->>meta_fbp" as never, body.meta_fbp as never).eq("product_id", p.id).in("status", ["pending", "called"]);
+    }
   });
 
   // ── 9a. "Lead" envoyé à Meta CÔTÉ SERVEUR (Conversions API) pour chaque
@@ -440,6 +485,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     success:     true,
     orderNumber,
+    orderId,
     message:     "تم استلام طلبك بنجاح. سيتصل بك فريقنا للتأكيد.",
     isDuplicate,
   }, { status: 201 });

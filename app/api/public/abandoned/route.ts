@@ -33,6 +33,18 @@ export async function POST(request: NextRequest) {
     supabaseAdmin.from("abandoned_carts" as never).select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since1h),
   ]);
   if ((ordered.data ?? []).length) return ok();          // déjà commandé
+  // Même appareil (cookie _fbp) a déjà commandé ce produit avec un autre numéro → pas de panier à rappeler
+  const fbp = typeof body.meta_fbp === "string" && body.meta_fbp.startsWith("fb.") ? body.meta_fbp : null;
+  if (fbp) {
+    const { data: same } = await supabaseAdmin.from("orders").select("id")
+      .eq("meta_fbp", fbp).gte("created_at", new Date(Date.now() - 15 * 86400e3).toISOString())
+      .not("status", "in", '("cancelled","returned","refused","refused_delivery")').limit(5);
+    const ids = ((same ?? []) as { id: string }[]).map((o) => o.id);
+    if (ids.length) {
+      const { data: it } = await supabaseAdmin.from("order_items").select("order_id").eq("product_id", productId).in("order_id", ids).limit(1);
+      if ((it ?? []).length) return ok();
+    }
+  }
   if ((ipCount.count ?? 0) > 15) return ok();             // anti-abus
 
   const payload: Record<string, unknown> = {};

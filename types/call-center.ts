@@ -90,6 +90,8 @@ export interface CallCenterOrder {
   status: string;
   call_status: string | null;
   call_attempts: number;
+  is_duplicate?: boolean | null;
+  duplicate_of?: string | null;
   last_call_at: string | null;
   assigned_to: string | null;
   agent_name: string | null;

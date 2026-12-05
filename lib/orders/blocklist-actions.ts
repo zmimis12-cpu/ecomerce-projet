@@ -30,3 +30,13 @@ export async function unblockPhone(phone: string) {
   revalidatePath("/admin/orders", "layout");
   return error ? { success: false, error: error.message } : { success: true };
 }
+
+/** Réglages anti-doublon (même client, même produit) */
+export async function saveDupRules(formData: FormData) {
+  await requireRole(["super_admin", "admin", "manager"]);
+  const days = Math.min(60, Math.max(1, Number(formData.get("days")) || 15));
+  const value = { enabled: formData.get("enabled") === "on", pageCheck: formData.get("pageCheck") === "on", days };
+  await supabaseAdmin.from("app_settings").upsert(
+    { key: "dup_order_rules", value: JSON.stringify(value), category: "orders", label: "Anti-doublon commandes" } as never, { onConflict: "key" });
+  revalidatePath("/admin/orders/blocklist");
+}

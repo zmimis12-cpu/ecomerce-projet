@@ -354,3 +354,25 @@ export async function saveCallbackRules(raw: { enabled: boolean; delays: string;
   revalidatePath("/admin/call-center/agents");
   return error ? { success: false, error: error.message } : { success: true, rules };
 }
+
+/** Doublon probable : « fusionner » = annuler cette commande (le client garde l'autre), « garder » = 2e colis réel. */
+export async function resolveDuplicate(orderId: string, choice: "merge" | "keep"): Promise<{ ok: boolean; error?: string }> {
+  await requireRole(["super_admin", "admin", "manager", "call_center_agent"]);
+  const { data } = await supabaseAdmin.from("orders").select("id, status, notes, duplicate_of, customer_phone").eq("id", orderId).maybeSingle();
+  const o = data as { id: string; status: string; notes: string | null; duplicate_of: string | null; customer_phone: string } | null;
+  if (!o) return { ok: false, error: "Commande introuvable" };
+  if (!["new", "pending", "no_answer", "confirmed"].includes(o.status)) return { ok: false, error: "Commande déjà expédiée : seul un admin peut la modifier" };
+  if (choice === "keep") {
+    await supabaseAdmin.from("orders").update({ is_duplicate: false, notes: [o.notes, "✅ Doublon vérifié : 2e commande gardée"].filter(Boolean).join(" — ") } as never).eq("id", orderId);
+  } else {
+    const { updateOrderStatus } = await import("@/lib/orders/actions");
+    await updateOrderStatus(orderId, "cancelled" as OrderStatus, "Doublon fusionné avec la commande d'origine");
+    if (o.duplicate_of) {
+      const { data: orig } = await supabaseAdmin.from("orders").select("notes").eq("id", o.duplicate_of).maybeSingle();
+      const n = (orig as { notes: string | null } | null)?.notes ?? null;
+      await supabaseAdmin.from("orders").update({ notes: [n, `📞 Autre numéro du client : ${o.customer_phone}`].filter(Boolean).join(" — ") } as never).eq("id", o.duplicate_of);
+    }
+  }
+  revalidatePath(`/admin/call-center/orders/${orderId}`);
+  return { ok: true };
+}

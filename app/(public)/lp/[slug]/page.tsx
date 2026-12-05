@@ -214,6 +214,7 @@ export default async function LandingPage({ params }: { params: Promise<{ slug: 
           b1={b1} b2={b2} b3={b3} offers={offers} askAddress={d.askAddress} addressRequired={d.addressRequired}
           pixelId={pixel || undefined} tiktokPixelId={tt || undefined}
           variants={(Array.isArray(lp.variant_options) ? lp.variant_options : []) as { name: string; options: { label: string; image?: string }[] }[]}
+          whatsapp={whatsapp || undefined}
           bumps={d.showBumps ? bumps : []} cities={cities}
           offerImage={d.offerThumbs ? (productImgs[0] ?? heroImg) : null} offersAfterFields={d.offersAfterFields} showTotalBox={d.showTotalBox} submitText={d.submitText || "اطلب الآن"} formFrame={d.formFrame} formFrameTitle={d.formFrameTitle || "👇 للطلب عمّر المعلومات ديالك"} />
         {/* Rassurances juste sous le bouton (au moment de décider) — le formulaire reste dans le 1er écran */}
@@ -415,6 +416,7 @@ export default async function LandingPage({ params }: { params: Promise<{ slug: 
           b1={b1} b2={b2} b3={b3} offers={offers} askAddress={d.askAddress} addressRequired={d.addressRequired}
           pixelId={pixel || undefined} tiktokPixelId={tt || undefined}
           variants={(Array.isArray(lp.variant_options) ? lp.variant_options : []) as { name: string; options: { label: string; image?: string }[] }[]}
+          whatsapp={whatsapp || undefined}
           bumps={d.showBumps ? bumps : []} cities={cities} submitText={d.bmBuyText || "إضغط هنا للشراء"} plus={d.bmFormPlus} />
       </>}
       note={d.bmNote} badges={d.bmBadges.split("|").map((x) => x.trim()).filter(Boolean)}
@@ -441,6 +443,7 @@ export default async function LandingPage({ params }: { params: Promise<{ slug: 
           b1={b1} b2={b2} b3={b3} offers={offers} askAddress={d.askAddress} addressRequired={d.addressRequired}
           pixelId={pixel || undefined} tiktokPixelId={tt || undefined}
           variants={(Array.isArray(lp.variant_options) ? lp.variant_options : []) as { name: string; options: { label: string; image?: string }[] }[]}
+          whatsapp={whatsapp || undefined}
           bumps={d.showBumps ? bumps : []} cities={cities} submitText={d.bmBuyText || "تأكيد الطلب"} plus={true} />
       </>}
       ticker={d.shopTicker.split("|").map((x) => x.trim()).filter(Boolean)}

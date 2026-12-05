@@ -1,6 +1,7 @@
 "use client";
 import { normalizeOffers, savings, defaultLabel, type Offer } from "@/lib/landing-pages/offers";
 import { useState, useTransition, useRef, useEffect } from "react";
+import Link from "next/link";
 import type { PublicProduct } from "@/lib/public/queries";
 import { toInternationalMorocco } from "@/lib/delivery/phone-utils";
 
@@ -58,6 +59,8 @@ interface Props {
   look?: "default" | "bm";
   /** Formulaire bm simplifié : total sur le bouton, contrôle du téléphone, aide ville */
   plus?: boolean;
+  /** Numéro WhatsApp de la LP (format 212…) pour la page de remerciement */
+  whatsapp?: string;
 }
 
 /** Mesure du parcours LP (lu par components/landing/lp-funnel-tracker.tsx). Ne bloque jamais. */
@@ -65,7 +68,7 @@ function lpf(t: string, f?: string) {
   try { window.dispatchEvent(new CustomEvent("lpf", { detail: { t, f } })); } catch { /* rien */ }
 }
 
-export function OrderFormPublic({ product, productSlug, ctaText = "اطلب الآن", b1, b2, b3, offers: offersProp, cities = FALLBACK_CITIES, variants = [], pixelId, tiktokPixelId, bumps = [], askAddress = false, addressRequired = false, offerImage = null, offersAfterFields = true, showTotalBox = false, submitText = "اطلب الآن", formFrame = true, formFrameTitle = "👇 للطلب عمّر المعلومات ديالك", look = "default", plus = false }: Props) {
+export function OrderFormPublic({ product, productSlug, ctaText = "اطلب الآن", b1, b2, b3, offers: offersProp, cities = FALLBACK_CITIES, variants = [], pixelId, tiktokPixelId, bumps = [], askAddress = false, addressRequired = false, offerImage = null, offersAfterFields = true, showTotalBox = false, submitText = "اطلب الآن", formFrame = true, formFrameTitle = "👇 للطلب عمّر المعلومات ديالك", look = "default", plus = false, whatsapp = "" }: Props) {
   const bm = look === "bm";
   if (bm) formFrame = false;
   const formRef = useRef<HTMLFormElement>(null);
@@ -74,6 +77,29 @@ export function OrderFormPublic({ product, productSlug, ctaText = "اطلب ال
   const [submitted, setSubmitted]    = useState(false);
   const [errors, setErrors]          = useState<Record<string, string>>({});
   const [serverError, setServerError]= useState("");
+  // ── Anti-doublon côté page : commande déjà passée sur ce téléphone pour ce produit ──
+  const ordKey = `hz_ord_${product.id}`;
+  const [done, setDone] = useState<{ n: string; qty: number; city: string; total: number } | null>(null);
+  const [prev, setPrev] = useState<{ id: string; n: string; product: string; total: number; label: string; early: boolean } | null>(null);
+  const [prevMode, setPrevMode] = useState<"" | "change" | "sent">("");
+  const [chg, setChg] = useState({ phone: "", address: "" });
+  const doneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let saved: { id?: string; t?: number } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(ordKey) ?? "null"); } catch { /* navigateur sans stockage */ }
+    if (!saved?.id || Date.now() - Number(saved.t ?? 0) > 60 * 86400_000) return;
+    fetch(`/api/public/order-status?id=${encodeURIComponent(saved.id)}`).then((r) => r.json()).then((d) => {
+      if (d?.active) setPrev({ id: saved!.id!, n: d.n, product: d.product, total: d.total, label: d.label, early: !!d.early });
+      else { try { localStorage.removeItem(ordKey); } catch { /* rien */ } }
+    }).catch(() => {});
+  }, [ordKey]);
+  useEffect(() => { if (submitted) setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }, [submitted]);
+  function prevAction(action: "change" | "addqty") {
+    if (!prev) return;
+    fetch("/api/public/order-status", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: prev.id, action, ...chg }) }).catch(() => {});
+    setPrevMode("sent");
+  }
   // Une sélection de variantes par pièce (index 0 = pièce 1, etc.)
   const [selectedVariants, setSelectedVariants] = useState<Record<string,string>[]>([{}]);
   const [bundle, setBundle]          = useState<number>(() => {
@@ -271,17 +297,21 @@ export function OrderFormPublic({ product, productSlug, ctaText = "اطلب ال
           }),
         });
         const data = await res.json() as {
-          success:boolean; orderNumber?:string; isDuplicate?:boolean; blocked?:boolean;
+          success:boolean; orderNumber?:string; orderId?:string; isDuplicate?:boolean; blocked?:boolean;
           errors?:Record<string,string>; error?:string;
         };
         if (data.success) {
           lpf("ok");
           setSubmitted(true);
+          if (data.orderNumber) {
+            setDone({ n: data.orderNumber, qty: offer.qty, city: bestCity(cities, form.customer_city) ?? form.customer_city.trim(), total });
+            if (data.orderId) { try { localStorage.setItem(ordKey, JSON.stringify({ id: data.orderId, t: Date.now() })); } catch { /* rien */ } }
+          }
           // Conversion tracking — fires only on confirmed order creation.
           // "Lead" (not "Purchase") since payment happens on delivery (COD),
           // not at submission time — this is the correct Meta standard event
           // for COD funnels and lets Meta Ads actually learn who converts.
-          if (data.blocked) { window.scrollTo({top:0,behavior:"smooth"}); return; } // liste noire : aucun pixel
+          if (data.blocked) return; // liste noire : aucun pixel
           if (typeof window !== "undefined") {
             const w = window as unknown as { fbq?: (...args: unknown[]) => void; dataLayer?: unknown[] };
             // Advanced matching — pixel.js hashes these client-side automatically.
@@ -312,7 +342,6 @@ export function OrderFormPublic({ product, productSlug, ctaText = "اطلب ال
             { const wg = window as unknown as { gtag?: (...a: unknown[]) => void; __gadsSendTo?: string };
               if (wg.gtag && wg.__gadsSendTo) wg.gtag("set", "user_data", { phone_number: toInternationalMorocco(form.customer_phone) }); // conversions améliorées (Google hache le numéro)
               if (wg.gtag && wg.__gadsSendTo) wg.gtag("event", "conversion", { send_to: wg.__gadsSendTo, value: total, currency: "MAD", transaction_id: String(data.orderNumber ?? "") }); }
-            window.scrollTo({top:0,behavior:"smooth"});
           }
         } else if (data.errors) { lpf("err", "srv:" + Object.keys(data.errors).join(","));
           // Diagnostic sans le numéro : longueur + 2 premiers chiffres (ex. ph:9:61) → voir pourquoi le serveur refuse
@@ -323,26 +352,68 @@ export function OrderFormPublic({ product, productSlug, ctaText = "اطلب ال
     });
   }
 
+  const FONT = "var(--font-cairo),sans-serif";
+  const BTN = (bg: string, fg: string, border = "none"): React.CSSProperties => ({ display:"block", width:"100%", textAlign:"center", borderRadius:"9999px",
+    padding:"13px", fontWeight:900, fontSize:"15px", marginTop:"10px", background:bg, color:fg, border, cursor:"pointer", fontFamily:FONT, textDecoration:"none", boxSizing:"border-box" });
+  const WARN: React.CSSProperties = { background:"#fef3c7", border:"1.5px solid #f59e0b", borderRadius:"14px", padding:"12px", fontSize:"13.5px", lineHeight:1.8, color:"#78350f" };
+  const ROW: React.CSSProperties = { display:"flex", justifyContent:"space-between", padding:"3px 0" };
+  const waLink = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`مرحبا 👋 عندي طلب رقم ${done?.n ?? prev?.n ?? ""}`)}` : "";
+
   if (submitted) return (
-    <div style={{ borderRadius:"16px", background:"#f0fdf4",
-      border:"2px solid #bbf7d0", padding:"32px 24px",
-      textAlign:"center", fontFamily:"var(--font-cairo),sans-serif" }}>
-      <div style={{ width:"60px", height:"60px", borderRadius:"50%",
-        background:"#16a34a", display:"flex", alignItems:"center",
-        justifyContent:"center", margin:"0 auto 14px",
-        boxShadow:"0 6px 20px rgba(22,163,74,.3)" }}>
+    <div ref={doneRef} style={{ borderRadius:"16px", background:"#fff", border:"2px solid #bbf7d0", padding:"22px 16px", fontFamily:FONT, scrollMarginTop:"12px" }}>
+      <div style={{ width:"60px", height:"60px", borderRadius:"50%", background:"#16a34a", display:"flex", alignItems:"center",
+        justifyContent:"center", margin:"0 auto 10px", boxShadow:"0 6px 20px rgba(22,163,74,.3)" }}>
         <span style={{ color:"white", fontSize:"28px" }}>✓</span>
       </div>
-      <h3 style={{ fontSize:"19px", fontWeight:900, color:"#166534", marginBottom:"8px" }}>
-        تم استلام طلبك!
-      </h3>
-      <p style={{ color:"#15803d", fontSize:"14px", lineHeight:1.7, marginBottom:"14px" }}>
-        سيتصل بك فريقنا للتأكيد وتحديد موعد التوصيل.
-      </p>
-      <p style={{ fontSize:"24px", fontWeight:900, color:"#16a34a" }}>
-        {total.toFixed(0)} درهم
-      </p>
-      <p style={{ color:"#9ca3af", fontSize:"12px", marginTop:"4px" }}>الدفع عند الاستلام</p>
+      <h3 style={{ fontSize:"20px", fontWeight:900, color:"#166534", margin:"0 0 6px", textAlign:"center" }}>تسجل الطلب ديالك بنجاح!</h3>
+      {done && <p style={{ textAlign:"center", color:"#374151", fontSize:"14px", margin:0 }}>رقم الطلب: <b dir="ltr">{done.n}</b></p>}
+      {done && (
+        <div style={{ border:"1.5px solid #e5e7eb", borderRadius:"14px", padding:"12px", margin:"12px 0", fontSize:"14px", color:"#111827" }}>
+          <div style={ROW}><span>المنتج</span><b>{product.name}</b></div>
+          <div style={ROW}><span>الكمية</span><b>{done.qty}</b></div>
+          {done.city && <div style={ROW}><span>المدينة</span><b>{done.city}</b></div>}
+          <div style={ROW}><span>المجموع</span><b style={{ color:"#16a34a" }}>{done.total.toFixed(0)} درهم</b></div>
+          <div style={ROW}><span>الدفع</span><b>عند الاستلام</b></div>
+        </div>
+      )}
+      <div style={{ background:"#f0fdf4", borderRadius:"14px", padding:"12px", fontSize:"13.5px", lineHeight:1.9, color:"#14532d", marginTop: done ? 0 : "12px" }}>
+        <b>شنو غادي يوقع دابا؟</b><br />1️⃣ غادي نعيطو ليك باش نأكدو الطلب<br />2️⃣ كنصيفطو الكولي مع شركة التوصيل<br />3️⃣ كتخلص ملي يوصلك
+      </div>
+      <div style={{ ...WARN, marginTop:"12px" }}>⚠️ <b>ما تعاودش الطلب</b> — الطلب ديالك مسجل. خلي التيليفون قريب منك، إلا ما جاوبتيش غادي نعاودو نعيطو.</div>
+      {waLink && <a href={waLink} target="_blank" rel="noopener noreferrer" style={BTN("#25D366", "#fff")}>💬 تواصل معانا فواتساب</a>}
+    </div>
+  );
+
+  if (prev) return (
+    <div style={{ borderRadius:"16px", background:"#fff", border:"2px solid #fde68a", padding:"16px", fontFamily:FONT }}>
+      <div style={WARN}>
+        <b>👋 عندك طلب ديجا لهاد المنتج</b><br />
+        الطلب <b dir="ltr">{prev.n}</b> · {prev.product} · {prev.total.toFixed(0)} درهم<br />
+        الحالة: <b>{prev.label}</b>
+      </div>
+      {prevMode === "sent" ? (
+        <p style={{ textAlign:"center", color:"#166534", fontWeight:700, fontSize:"14px", margin:"14px 0 4px" }}>✅ تسجل، غادي نأكدو معاك فالتيليفون.</p>
+      ) : (
+        <>
+          <p style={{ textAlign:"center", color:"#374151", fontSize:"14px", margin:"10px 0 0" }}>ما تحتاجش تعاود الطلب، غادي نتاصلو بيك قريب.</p>
+          {prev.early && (prevMode === "change" ? (
+            <div style={{ marginTop:"10px" }}>
+              <input inputMode="tel" placeholder="الرقم الجديد (إلا بغيتي تبدلو)" value={chg.phone} onChange={(e) => setChg({ ...chg, phone: e.target.value })}
+                style={{ width:"100%", height:"48px", borderRadius:"12px", border:"1.5px solid #9ca3af", padding:"0 14px", fontSize:"16px", boxSizing:"border-box", fontFamily:FONT, textAlign:"right", marginBottom:"8px" }} />
+              <input placeholder="العنوان الجديد (إلا بغيتي تبدلو)" value={chg.address} onChange={(e) => setChg({ ...chg, address: e.target.value })}
+                style={{ width:"100%", height:"48px", borderRadius:"12px", border:"1.5px solid #9ca3af", padding:"0 14px", fontSize:"16px", boxSizing:"border-box", fontFamily:FONT, textAlign:"right" }} />
+              <button type="button" disabled={!chg.phone.trim() && !chg.address.trim()} onClick={() => prevAction("change")} style={BTN("#16a34a", "#fff")}>صيفط التعديل</button>
+            </div>
+          ) : (
+            <>
+              <button type="button" onClick={() => setPrevMode("change")} style={BTN("#16a34a", "#fff")}>✏️ بغيت نبدل الرقم ولا العنوان</button>
+              <button type="button" onClick={() => prevAction("addqty")} style={BTN("#fff", "#111827", "1.5px solid #9ca3af")}>➕ بغيت نزيد حبة أخرى</button>
+            </>
+          ))}
+          <Link href="/" style={BTN("#fff", "#111827", "1.5px solid #9ca3af")}>🛍️ شوف منتجات أخرى</Link>
+          {prev.early && <p style={{ textAlign:"center", color:"#6b7280", fontSize:"12px", margin:"8px 0 0" }}>« نزيد حبة » كتزاد فنفس الطلب، ماشي طلب جديد</p>}
+        </>
+      )}
     </div>
   );
 
