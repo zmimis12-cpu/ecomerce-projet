@@ -257,6 +257,10 @@ export async function updateOrderStatus(
     if (!o || o.assigned_to !== session.authId) {
       return { success: false, error: "Commande non assignée à vous." };
     }
+    // ✅ 05/12 (Zack) : pas de retour en arrière sur une commande expédiée / livrée
+    if (["sent_to_delivery", "in_transit", "delivered", "paid", "exchanged", "returned", "refused_delivery"].includes(o.status)) {
+      return { success: false, error: "Commande déjà expédiée / livrée : seul un admin peut la modifier." };
+    }
   }
 
   // Get current status for history

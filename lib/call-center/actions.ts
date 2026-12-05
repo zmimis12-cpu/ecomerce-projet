@@ -12,6 +12,9 @@ import type { OrderStatus } from "@/types/orders";
 
 const MANAGER_ROLES  = ["super_admin", "admin", "manager"] as const;
 const CC_ROLES       = ["super_admin", "admin", "manager", "call_center_agent"] as const;
+// ✅ 05/12 (Zack) : une confirmatrice ne peut plus toucher une commande déjà
+// expédiée / livrée / payée / retournée — seul un admin peut la modifier.
+const AGENT_LOCKED_STATUSES = new Set(["sent_to_delivery", "in_transit", "delivered", "paid", "exchanged", "returned", "refused_delivery"]);
 
 const RESULT_TO_STATUS: Record<CallResult, OrderStatus> = {
   confirmed:          "confirmed",
@@ -51,6 +54,9 @@ export async function logCall(data: {
   if (session.role === "call_center_agent") {
     if (!cur || cur.assigned_to !== session.authId) {
       return { success: false, error: "Commande non assignée à vous." };
+    }
+    if (AGENT_LOCKED_STATUSES.has(cur.status)) {
+      return { success: false, error: "Commande déjà expédiée / livrée : seul un admin peut la modifier." };
     }
   }
 
@@ -177,8 +183,14 @@ export async function updateCallNotes(orderId: string, notes: string) {
 }
 
 export async function scheduleCallback(data: { orderId: string; callbackAt: string; reason?: string }) {
-  await requireRole([...CC_ROLES]);
+  const session = await requireRole([...CC_ROLES]);
   const supabase = await createClient();
+  if (session.role === "call_center_agent") {
+    const { data: o } = await supabaseAdmin.from("orders").select("status").eq("id", data.orderId).single();
+    if (AGENT_LOCKED_STATUSES.has((o as { status: string } | null)?.status ?? "")) {
+      return { success: false, error: "Commande déjà expédiée / livrée : seul un admin peut la modifier." };
+    }
+  }
   await supabase.from("orders").update({ callback_scheduled_at: data.callbackAt, callback_reason: data.reason ?? null, status: "no_answer" } as never).eq("id", data.orderId);
   revalidatePath("/admin/call-center/orders");
   return { success: true };
