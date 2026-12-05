@@ -25,3 +25,19 @@ export async function saveAutoReply(formData: FormData) {
     { key: "comment_autoreply", value: JSON.stringify(next), category: "marketing", label: "Réponse auto commentaires" } as never, { onConflict: "key" });
   revalidatePath("/admin/ads/commentaires");
 }
+
+/** Remplace le token système Meta (meta_launch_token.token) — jamais affiché, seulement les 4 derniers caractères. */
+export async function saveMetaLaunchToken(formData: FormData) {
+  await requireRole(["super_admin", "admin"]);
+  const t = String(formData.get("token") ?? "").trim();
+  if (!/^EAA[\w]+$/.test(t)) return;
+  const chk = await fetch(`https://graph.facebook.com/v21.0/debug_token?input_token=${t}&access_token=${t}`).then((r) => r.json()).catch(() => null);
+  if (!chk?.data?.is_valid) return;
+  const { data } = await supabaseAdmin.from("app_settings").select("value").eq("key", "meta_launch_token").maybeSingle();
+  let v = (data as { value?: unknown } | null)?.value as Record<string, unknown> | string | null;
+  if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = {}; } }
+  const next = { ...((v as Record<string, unknown>) ?? {}), token: t, updated_at: new Date().toISOString(), scopes: chk.data.scopes ?? [] };
+  await supabaseAdmin.from("app_settings").upsert(
+    { key: "meta_launch_token", value: JSON.stringify(next), category: "ads", label: "Token Meta système (deals)" } as never, { onConflict: "key" });
+  revalidatePath("/admin/ads/commentaires");
+}

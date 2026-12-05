@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { loadAutoReplyCfg } from "@/lib/meta/comment-autoreply";
-import { saveAutoReply } from "@/lib/meta/comment-autoreply-actions";
+import { saveAutoReply, saveMetaLaunchToken } from "@/lib/meta/comment-autoreply-actions";
 
 export const metadata: Metadata = { title: "Réponse commentaires" };
 export const dynamic = "force-dynamic";
@@ -12,13 +12,17 @@ type LogRow = { t: string; net: string; id: string; who: string; msg: string; pu
 export default async function CommentairesPage() {
   await requireRole(["super_admin", "admin", "manager"]);
   const cfg = await loadAutoReplyCfg();
-  const [{ data: st }, { data: po }] = await Promise.all([
+  const [{ data: st }, { data: po }, { data: tk }] = await Promise.all([
     supabaseAdmin.from("app_settings").select("value").eq("key", "comment_autoreply_state").maybeSingle(),
     supabaseAdmin.from("app_settings").select("value").eq("key", "comment_autoreply_posts").maybeSingle(),
+    supabaseAdmin.from("app_settings").select("value").eq("key", "meta_launch_token").maybeSingle(),
   ]);
   const parse = (v: unknown) => { try { return typeof v === "string" ? JSON.parse(v) : v; } catch { return null; } };
   const log: LogRow[] = parse((st as { value?: unknown } | null)?.value)?.log ?? [];
   const posts = parse((po as { value?: unknown } | null)?.value) as { at?: string; posts?: Record<string, { link: string; produit: string; prix: string }> } | null;
+  const tok = parse((tk as { value?: unknown } | null)?.value) as { token?: string; scopes?: string[]; updated_at?: string } | null;
+  const need = ["pages_manage_engagement", "pages_messaging", "instagram_manage_comments", "instagram_manage_messages"];
+  const missing = need.filter((p) => !(tok?.scopes ?? []).includes(p));
   const fmt = (s: string) => new Date(s).toLocaleString("fr-MA", { timeZone: "Africa/Casablanca", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   return (
@@ -43,6 +47,14 @@ export default async function CommentairesPage() {
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Ignorer commentaires de plus de (h)</span><input name="maxAgeH" type="number" defaultValue={cfg.maxAgeH} className="w-24 rounded border px-2 py-1" /></label>
         </div>
         <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground">Enregistrer</button>
+      </form>
+
+      <form action={saveMetaLaunchToken} className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+        <p className="font-semibold">Token Meta système (deals)</p>
+        <p className="text-xs text-muted-foreground">Actuel : …{tok?.token?.slice(-4) ?? "—"}{tok?.updated_at ? ` · mis à jour ${fmt(tok.updated_at)}` : ""} · {tok?.scopes ? (missing.length ? `permissions manquantes : ${missing.join(", ")}` : "permissions OK ✅") : "permissions non vérifiées"}</p>
+        <div className="flex gap-2"><input name="token" type="password" autoComplete="off" placeholder="Coller le nouveau token (EAA…)" className="flex-1 rounded border px-2 py-1" />
+          <button className="rounded-lg border px-3 py-1">Remplacer</button></div>
+        <p className="text-xs text-muted-foreground">Le token est vérifié auprès de Meta avant d&apos;être enregistré. Il n&apos;est jamais affiché.</p>
       </form>
 
       <div className="rounded-xl border bg-card p-4 text-sm">
