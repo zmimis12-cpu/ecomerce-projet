@@ -105,6 +105,10 @@ const onlyMentions = (s: string) => s.replace(/@[\w.]+/g, "").replace(/[\s\p{P}]
 export async function runCommentAutoReply() {
   const cfg = await loadAutoReplyCfg();
   if (!cfg.enabled) return { ok: true, enabled: false };
+  // Verrou : 2 passages en même temps = 2 réponses au même commentaire
+  const lock = await setting<{ until?: number }>("comment_autoreply_lock");
+  if ((lock?.until ?? 0) > Date.now()) return { ok: true, skipped: "déjà en cours" };
+  await save("comment_autoreply_lock", { until: Date.now() + 4 * 60_000 }, "Réponse auto commentaires — verrou");
   const tok = await setting<{ token?: string } | string>("meta_launch_token");
   const sysToken = typeof tok === "string" ? tok : tok?.token;
   if (!sysToken) return { ok: false, error: "meta_launch_token manquant" };
@@ -204,5 +208,6 @@ export async function runCommentAutoReply() {
   for (const [k, v] of Object.entries(state.done)) if (v < keep) delete state.done[k];
   state.log = state.log.slice(0, 200);
   if (sent) await save("comment_autoreply_state", state, "Réponse auto commentaires — état");
+  await save("comment_autoreply_lock", { until: 0 }, "Réponse auto commentaires — verrou");
   return { ok: true, posts: Object.keys(cache.posts).length, sent, errors: errors.slice(0, 5) };
 }
