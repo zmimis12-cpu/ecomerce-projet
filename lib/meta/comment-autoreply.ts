@@ -20,6 +20,9 @@ export type AutoReplyCfg = {
   dm: boolean;
   publicText: string;
   dmText: string;
+  /** Réponse auto aux messages privés reçus (Messenger + Instagram Direct) */
+  inbox: boolean;
+  inboxText: string;
   maxPerRun: number;
   /** Ignorer les commentaires plus vieux que N heures */
   maxAgeH: number;
@@ -30,12 +33,14 @@ export const AUTOREPLY_DEFAULT: AutoReplyCfg = {
   enabled: false, fb: true, ig: true, dm: true, maxPerRun: 30, maxAgeH: 48,
   publicText: "مرحبا {name} 👋 صيفطنا ليك الرابط والثمن فالرسائل 📩",
   dmText: "مرحبا 👋 شكرا على الاهتمام ديالك بـ {produit}!\n💰 الثمن: {prix} درهم\n💵 الدفع عند الاستلام · 🚚 التوصيل لجميع المدن\nاطلب من هنا 👇\n{lien}",
+  inbox: true,
+  inboxText: "مرحبا بيك فـ Hajtek Zone 👋\n💵 الدفع عند الاستلام · 🚚 التوصيل لجميع المدن\nاختار المنتج وطلب من هنا 👇\n{liens}\nإلا عندك شي سؤال كتب لينا هنا وغادي نجاوبوك فأقرب وقت 🙏",
 };
 
 type PostInfo = { ig?: string; link: string; produit: string; prix: string };
 type Posts = { at: string; pageId: string; igId?: string; igUser?: string; posts: Record<string, PostInfo> };
 type LogRow = { t: string; net: "fb" | "ig"; id: string; who: string; msg: string; pub: string; dm: string };
-type State = { done: Record<string, number>; log: LogRow[] };
+type State = { done: Record<string, number>; log: LogRow[]; conv?: Record<string, number> };
 
 async function setting<T>(key: string): Promise<T | null> {
   const { data } = await supabaseAdmin.from("app_settings").select("value").eq("key", key).maybeSingle();
@@ -152,6 +157,40 @@ export async function runCommentAutoReply() {
       }
     }
   }
+  // ── Messages privés reçus (Messenger + Instagram Direct) : 1 réponse auto par conversation / 7 j,
+  //    seulement si la page n'a pas déjà écrit dans les dernières 24 h (on ne coupe pas une vraie discussion) ──
+  if (cfg.inbox) {
+    state.conv = state.conv ?? {};
+    const prods = new Map<string, PostInfo>();
+    for (const p of Object.values(cache.posts)) { const slug = p.link.match(/\/lp\/([\w-]+)/)?.[1]; if (slug && !prods.has(slug)) prods.set(slug, p); }
+    const liens = [...prods.values()].map((p) => `• ${p.produit} — ${p.prix} درهم\n${p.link.replace(/cr=\w+&/, "").replace("fb_comment", "fb_inbox")}`).join("\n");
+    const me = new Set([pageId, cache.igId ?? "17841475526156405"]);
+    for (const platform of ["messenger", "instagram"] as const) {
+      if ((platform === "messenger" && !cfg.fb) || (platform === "instagram" && !cfg.ig)) continue;
+      const r = await gj(`${G}${pageId}/conversations?platform=${platform}&fields=updated_time,messages.limit(10){id,message,from,created_time}&limit=25&access_token=${pageToken}`);
+      if (r.error) { errors.push(`${platform}: ${r.error.message}`); continue; }
+      for (const c of (r.data ?? []) as { id: string; updated_time: string; messages?: { data: { id: string; message?: string; from?: { id: string; name?: string; username?: string }; created_time: string }[] } }[]) {
+        if (sent >= cfg.maxPerRun) break;
+        const msgs = c.messages?.data ?? [];
+        const last = msgs[0];
+        if (!last?.from || me.has(last.from.id) || new Date(last.created_time).getTime() < minT) continue;
+        if (state.done[last.id]) continue;
+        const uid = last.from.id;
+        if ((state.conv[uid] ?? 0) > Date.now() - 7 * 86400_000) { state.done[last.id] = Date.now(); continue; }
+        const pageRecent = msgs.some((m) => m.from && me.has(m.from.id) && new Date(m.created_time).getTime() > Date.now() - 24 * 3600_000);
+        if (pageRecent) { state.done[last.id] = Date.now(); continue; }
+        const res = await gj(`${G}${pageId}/messages`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ recipient: { id: uid }, messaging_type: "RESPONSE", message: { text: fill(cfg.inboxText, { liens }) }, access_token: pageToken }) });
+        state.done[last.id] = Date.now(); state.conv[uid] = Date.now();
+        state.log.unshift({ t: new Date().toISOString(), net: platform === "messenger" ? "fb" : "ig", id: last.id, who: last.from.name ?? last.from.username ?? "",
+          msg: `✉️ ${(last.message ?? "").slice(0, 110)}`, pub: "—", dm: res?.error ? `❌ ${res.error.message}` : "✅" });
+        if (res?.error) errors.push(`${platform} ${uid}: ${res.error.message}`);
+        sent++;
+      }
+    }
+    for (const [k, v] of Object.entries(state.conv)) if (v < Date.now() - 30 * 86400_000) delete state.conv[k];
+  }
+
   // garder l'état léger
   const keep = Date.now() - 30 * 86400_000;
   for (const [k, v] of Object.entries(state.done)) if (v < keep) delete state.done[k];

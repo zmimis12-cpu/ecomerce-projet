@@ -16,6 +16,8 @@ export async function saveAutoReply(formData: FormData) {
     dm: formData.get("dm") === "on",
     publicText: String(formData.get("publicText") ?? old.publicText).slice(0, 500),
     dmText: String(formData.get("dmText") ?? old.dmText).slice(0, 1000),
+    inbox: formData.get("inbox") === "on",
+    inboxText: String(formData.get("inboxText") ?? old.inboxText).slice(0, 1500),
     maxPerRun: Math.min(100, Math.max(1, Number(formData.get("maxPerRun")) || old.maxPerRun)),
     maxAgeH: Math.min(168, Math.max(1, Number(formData.get("maxAgeH")) || old.maxAgeH)),
     // à l'activation : on ne répond qu'aux commentaires arrivés APRÈS (pas l'historique)

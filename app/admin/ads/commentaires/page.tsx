@@ -37,11 +37,14 @@ export default async function CommentairesPage() {
           <label className="flex items-center gap-2"><input type="checkbox" name="fb" defaultChecked={cfg.fb} /> Facebook</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="ig" defaultChecked={cfg.ig} /> Instagram</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="dm" defaultChecked={cfg.dm} /> Message privé avec le lien</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="inbox" defaultChecked={cfg.inbox} /> Répondre aux messages reçus (Messenger + Insta)</label>
         </div>
         <label className="block space-y-1"><span className="text-xs text-muted-foreground">Réponse publique (sous le commentaire) — {"{name}"} = prénom (Facebook)</span>
           <textarea name="publicText" dir="rtl" rows={2} defaultValue={cfg.publicText} className="w-full rounded border px-2 py-1" /></label>
         <label className="block space-y-1"><span className="text-xs text-muted-foreground">Message privé — {"{produit}"} {"{prix}"} {"{lien}"}</span>
           <textarea name="dmText" dir="rtl" rows={6} defaultValue={cfg.dmText} className="w-full rounded border px-2 py-1" /></label>
+        <label className="block space-y-1"><span className="text-xs text-muted-foreground">Réponse aux messages reçus (1 fois par personne / 7 jours, jamais si la page a écrit dans les 24 h) — {"{liens}"} = produits en pub + liens</span>
+          <textarea name="inboxText" dir="rtl" rows={6} defaultValue={cfg.inboxText} className="w-full rounded border px-2 py-1" /></label>
         <div className="flex gap-4">
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Max réponses / 15 min</span><input name="maxPerRun" type="number" defaultValue={cfg.maxPerRun} className="w-24 rounded border px-2 py-1" /></label>
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Ignorer commentaires de plus de (h)</span><input name="maxAgeH" type="number" defaultValue={cfg.maxAgeH} className="w-24 rounded border px-2 py-1" /></label>
