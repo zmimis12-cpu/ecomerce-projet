@@ -23,6 +23,9 @@ export type AutoReplyCfg = {
   /** Réponse auto aux messages privés reçus (Messenger + Instagram Direct) */
   inbox: boolean;
   inboxText: string;
+  /** Commentaire négatif (mots ci-dessous) → réponse publique positive, SANS message privé avec lien */
+  negWords: string;
+  negText: string;
   maxPerRun: number;
   /** Ignorer les commentaires plus vieux que N heures */
   maxAgeH: number;
@@ -34,6 +37,8 @@ export const AUTOREPLY_DEFAULT: AutoReplyCfg = {
   publicText: "مرحبا {name} 👋 صيفطنا ليك الرابط والثمن فالرسائل 📩",
   dmText: "مرحبا 👋 شكرا على الاهتمام ديالك بـ {produit}!\n💰 الثمن: {prix} درهم\n💵 الدفع عند الاستلام · 🚚 التوصيل لجميع المدن\nاطلب من هنا 👇\n{lien}",
   inbox: true,
+  negWords: "حرام, نصب, نصاب, نصابة, شفار, شفارة, كذب, كذاب, كذابين, خايب, خايبة, ماشي مزيان, غالي, تقلب, مقلب, ماوصلنيش, ما وصلنيش, ماخدامش, ما خدامش, خاسر, تخسر, فايك, arnaque, escroc, escroquerie, voleur, faux, fake, nul, mauvais, cher",
+  negText: "شكرا على التعليق ديالك 🙏 رأيك كيهمنا بزاف. عندنا الدفع عند الاستلام وتقدر تشوف المنتج قبل ما تخلص ✅ إلا عندك شي سؤال ولا ملاحظة صيفط لينا ميساج وغادي نجاوبوك بكل فرح 😊",
   inboxText: "مرحبا بيك فـ Hajtek Zone 👋\n💵 الدفع عند الاستلام · 🚚 التوصيل لجميع المدن\nاختار المنتج وطلب من هنا 👇\n{liens}\nإلا عندك شي سؤال كتب لينا هنا وغادي نجاوبوك فأقرب وقت 🙏",
 };
 
@@ -118,20 +123,23 @@ export async function runCommentAutoReply() {
   const minT = Math.max(Date.now() - cfg.maxAgeH * 3600_000, cfg.since ? new Date(cfg.since).getTime() : 0);
   let sent = 0; const errors: string[] = [];
 
+  const negList = cfg.negWords.split(/[,،\n]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+  const isNeg = (m: string) => { const t = m.toLowerCase(); return negList.some((w) => t.includes(w)); };
   const reply = async (net: "fb" | "ig", cid: string, who: string, msg: string, info: PostInfo) => {
     const vars = { name: net === "fb" ? who.split(" ")[0] : "", produit: info.produit, prix: info.prix, lien: info.link };
-    const pubText = fill(cfg.publicText, vars);
+    const neg = isNeg(msg);
+    const pubText = fill(neg ? cfg.negText : cfg.publicText, vars);
     const pub = await gj(`${G}${cid}/${net === "fb" ? "comments" : "replies"}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: pubText, access_token: pageToken }) });
     let dmRes: { error?: { message?: string } } = {};
-    if (cfg.dm && !onlyMentions(msg)) {
+    if (cfg.dm && !neg && !onlyMentions(msg)) {
       dmRes = await gj(`${G}${pageId}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recipient: { comment_id: cid }, message: { text: fill(cfg.dmText, vars) }, access_token: pageToken }) });
     }
     state.done[cid] = Date.now();
     state.log.unshift({ t: new Date().toISOString(), net, id: cid, who, msg: msg.slice(0, 120),
-      pub: pub?.error ? `❌ ${pub.error.message}` : "✅", dm: !cfg.dm || onlyMentions(msg) ? "—" : dmRes?.error ? `❌ ${dmRes.error.message}` : "✅" });
+      pub: pub?.error ? `❌ ${pub.error.message}` : "✅", dm: neg ? "— (négatif)" : !cfg.dm || onlyMentions(msg) ? "—" : dmRes?.error ? `❌ ${dmRes.error.message}` : "✅" });
     if (pub?.error) errors.push(`${net} ${cid}: ${pub.error.message}`);
     sent++;
   };

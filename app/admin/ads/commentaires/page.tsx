@@ -43,6 +43,10 @@ export default async function CommentairesPage() {
           <textarea name="publicText" dir="rtl" rows={2} defaultValue={cfg.publicText} className="w-full rounded border px-2 py-1" /></label>
         <label className="block space-y-1"><span className="text-xs text-muted-foreground">Message privé — {"{produit}"} {"{prix}"} {"{lien}"}</span>
           <textarea name="dmText" dir="rtl" rows={6} defaultValue={cfg.dmText} className="w-full rounded border px-2 py-1" /></label>
+        <label className="block space-y-1"><span className="text-xs text-muted-foreground">Commentaire négatif : mots qui le détectent (séparés par des virgules)</span>
+          <textarea name="negWords" dir="rtl" rows={2} defaultValue={cfg.negWords} className="w-full rounded border px-2 py-1" /></label>
+        <label className="block space-y-1"><span className="text-xs text-muted-foreground">Réponse publique positive au commentaire négatif (pas de message privé ni de lien)</span>
+          <textarea name="negText" dir="rtl" rows={3} defaultValue={cfg.negText} className="w-full rounded border px-2 py-1" /></label>
         <label className="block space-y-1"><span className="text-xs text-muted-foreground">Réponse aux messages reçus (1 fois par personne / 7 jours, jamais si la page a écrit dans les 24 h) — {"{liens}"} = produits en pub + liens</span>
           <textarea name="inboxText" dir="rtl" rows={6} defaultValue={cfg.inboxText} className="w-full rounded border px-2 py-1" /></label>
         <div className="flex gap-4">

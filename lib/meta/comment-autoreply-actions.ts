@@ -17,6 +17,8 @@ export async function saveAutoReply(formData: FormData) {
     publicText: String(formData.get("publicText") ?? old.publicText).slice(0, 500),
     dmText: String(formData.get("dmText") ?? old.dmText).slice(0, 1000),
     inbox: formData.get("inbox") === "on",
+    negWords: String(formData.get("negWords") ?? old.negWords).slice(0, 2000),
+    negText: String(formData.get("negText") ?? old.negText).slice(0, 800),
     inboxText: String(formData.get("inboxText") ?? old.inboxText).slice(0, 1500),
     maxPerRun: Math.min(100, Math.max(1, Number(formData.get("maxPerRun")) || old.maxPerRun)),
     maxAgeH: Math.min(168, Math.max(1, Number(formData.get("maxAgeH")) || old.maxAgeH)),
