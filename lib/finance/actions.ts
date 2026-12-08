@@ -85,6 +85,8 @@ export async function saveControllerConfig(formData: FormData) {
     maxLossPerDay: n("maxLossPerDay", cfg.maxLossPerDay),
     maxLossPerProduct: n("maxLossPerProduct", cfg.maxLossPerProduct),
     controllerDays: Math.max(1, Math.min(30, Math.round(n("controllerDays", cfg.controllerDays)))),
+    maturityDays: Math.max(7, Math.min(45, Math.round(n("maturityDays", cfg.maturityDays)))),
+    dailyBudgetCap: n("dailyBudgetCap", cfg.dailyBudgetCap),
   };
   await supabaseAdmin.from("app_settings").upsert([
     { key: "finance_config", value: JSON.stringify(next), category: "finance", label: "Réglages moteur financier" },

@@ -34,7 +34,7 @@ export interface FinanceConfig extends ClassifyConfig {
   confirmCostDefault: number; confirmCostByAgent: Record<string, number>; targetProfitDefault: number | null;
   /** Profit Controller : objectif bénéfice net ÷ pub (%), plafonds de protection (DH), fenêtre d'analyse (jours) */
   adProfitTargetPct: number; testBudgetPerProduct: number; testBudgetPerCreative: number;
-  maxLossPerDay: number; maxLossPerProduct: number; controllerDays: number;
+  maxLossPerDay: number; maxLossPerProduct: number; controllerDays: number; maturityDays: number; dailyBudgetCap: number;
 }
 
 export async function getFinanceConfig(): Promise<FinanceConfig> {
@@ -42,7 +42,7 @@ export async function getFinanceConfig(): Promise<FinanceConfig> {
   let v: Partial<FinanceConfig> = {};
   try { const raw = (data as { value?: unknown } | null)?.value; v = (typeof raw === "string" ? JSON.parse(raw) : raw) ?? {}; } catch { v = {}; }
   return { ...DEFAULT_CLASSIFY, confirmCostDefault: 6, confirmCostByAgent: {}, targetProfitDefault: null,
-    adProfitTargetPct: 33.33, testBudgetPerProduct: 600, testBudgetPerCreative: 150, maxLossPerDay: 1000, maxLossPerProduct: 1500, controllerDays: 7, ...v } as FinanceConfig;
+    adProfitTargetPct: 33.33, testBudgetPerProduct: 300, testBudgetPerCreative: 100, maxLossPerDay: 200, maxLossPerProduct: 400, controllerDays: 7, maturityDays: 14, dailyBudgetCap: 1960, ...v } as FinanceConfig;
 }
 
 export async function all<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
