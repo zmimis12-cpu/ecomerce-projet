@@ -81,7 +81,7 @@ export async function getProfitController(opts: { light?: boolean } = {}) {
   const pfRefOf = (r: (typeof mature.rows)[number]): ProductFinance => {
     const fx = ficheOf.get(r.product_id);
     return { ...r.pf, pricePerDelivered: fx?.sale_price_mad ?? r.pf.pricePerDelivered, supplierCost: fx?.purchase_price_mad ?? r.pf.supplierCost,
-      deliveredCost: cfg.simDeliveryCost, shipCost: cfg.simPackagingCost, confirmCost: cfg.simConfirmCost, failCost: r.pf.failCost, leadCost: r.pf.leadCost, editorCost: cfg.editorCostPerDelivered };
+      deliveredCost: cfg.simDeliveryCost, shipCost: cfg.simPackagingCost, confirmCost: cfg.simConfirmCost, failCost: r.pf.failCost, leadCost: r.pf.leadCost, editorCost: cfg.editorCostPerDelivered, chargesOnDelivery: true };
   };
   const prod = new Map(mature.rows.map((r) => {
     const f = r.funnel;
@@ -120,9 +120,8 @@ export async function getProfitController(opts: { light?: boolean } = {}) {
     if (!L || !p) return { winner: "aucun", matureClosed: 0, realResult: null, cohorts: 0 };
     const mat = L.orders.filter((o) => new Date(o.created_at).getTime() <= matureEnd);
     const deliv = mat.filter((o) => DELIV.has(o.status)).length, failed = mat.filter((o) => FAILED.has(o.status)).length;
-    const conf = mat.filter((o) => SHIPPED.has(o.status)).length, shipped = mat.filter((o) => SHIPPED.has(o.status) && o.status !== "confirmed").length;
     const pf = p.pfRef, unit = (pf.pricePerDelivered ?? 0) - (pf.supplierCost ?? 0) - pf.deliveredCost - (pf.editorCost ?? 0);
-    const real = r2(deliv * unit - conf * pf.confirmCost - shipped * pf.shipCost - failed * pf.failCost - L.spendMature);
+    const real = r2(deliv * (unit - pf.confirmCost - pf.shipCost) - failed * pf.failCost - L.spendMature); // confirmation + emballage = à la livraison
     const wk = new Map<string, number>();
     for (const o of mat) if (DELIV.has(o.status) || FAILED.has(o.status)) { const k = new Date(Math.floor((new Date(o.created_at).getTime() + 3600_000) / (7 * 86400_000)) * 7 * 86400_000).toISOString().slice(0, 10); wk.set(k, (wk.get(k) ?? 0) + 1); }
     const cohorts = [...wk.values()].filter((n) => n >= 5).length, closed = deliv + failed;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { getProfitController, type CtrlLine } from "@/lib/finance/controller";
 import { saveControllerConfig } from "@/lib/finance/actions";
-import { getGuardState } from "@/lib/finance/guard";
+import { getGuardState, getGuardLog } from "@/lib/finance/guard";
 
 export const metadata: Metadata = { title: "Profit Controller" };
 export const dynamic = "force-dynamic";
@@ -62,7 +62,8 @@ function Lines({ rows, title }: { rows: CtrlLine[]; title: string }) {
 
 export default async function ProfitControllerPage() {
   await requireRole(["super_admin", "admin", "manager", "finance"]);
-  const [d, gs] = await Promise.all([getProfitController(), getGuardState()]);
+  const [d, gs, glog] = await Promise.all([getProfitController(), getGuardState(), getGuardLog()]);
+  const incomplete = !gs || gs.incomplete || (Date.now() - new Date(gs.at).getTime() > 40 * 60_000); // pas de lecture récente = incomplet
   const c = d.cfg;
   return (
     <div className="space-y-5">
@@ -97,22 +98,24 @@ export default async function ProfitControllerPage() {
               <p className="text-[11px] text-muted-foreground">dont campagnes 🟢/🟠 : {pct(g.greenSpendToday)}</p></div>
             <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Plafond de dépense restant (≠ budget rentable)</p><p className="text-xl font-bold">{pct(g.profitableRoom)}</p>
               <p className="text-[11px] text-muted-foreground">plafond global {pct(c.dailyBudgetCap)}/j − déjà dépensé. Ce n&apos;est PAS un budget rentable : le budget rentable = commandes × CPL cible (ci-dessous).</p></div>
-            <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Encore autorisé : NOUVEAUX TESTS</p><p className="text-xl font-bold">{pct(g.testsRoom)}</p>
+            <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Encore autorisé : NOUVEAUX TESTS</p><p className="text-xl font-bold">{incomplete ? "Contrôle incomplet" : pct(g.testsRoom)}</p>
               <p className="text-[11px] text-muted-foreground">marge de risque du jour {pct(g.riskRoom)} (plafond perte {pct(c.maxLossPerDay)}) ∩ budgets de test restants</p></div>
           </div>
 
           <div className="rounded-xl border bg-card p-4 text-sm">
-            <p className="font-semibold">Garde globale — consolidation des {gs?.accountsTotal ?? 9} comptes Meta (+ dépenses non attribuées) {gs && <span className="ml-2 text-xs font-normal text-muted-foreground">mise à jour {new Date(gs.at).toLocaleString("fr-MA", { timeZone: "Africa/Casablanca" })} · {gs.accountsRead}/{gs.accountsTotal} comptes lus · alertes seulement, aucune pause automatique</span>}</p>
+            <p className="font-semibold">Garde globale — consolidation de {gs?.accountsTotal ?? 9} sources (comptes Meta + TikTok + Google, dépenses non attribuées) {gs && <span className="ml-2 text-xs font-normal text-muted-foreground">mise à jour {new Date(gs.at).toLocaleString("fr-MA", { timeZone: "Africa/Casablanca" })} · {gs.accountsRead}/{gs.accountsTotal} comptes lus · alertes seulement, aucune pause automatique</span>}</p>
+            {incomplete && <p className="mt-2 rounded-lg border border-red-300 bg-red-50 p-2 text-sm font-semibold text-red-700">⚠ Contrôle incomplet — aucun nouveau budget recommandé.{gs?.incompleteReasons?.length ? ` (${gs.incompleteReasons.join(" · ")})` : " (lecture trop ancienne ou absente)"}</p>}
             <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><p className="text-xs text-muted-foreground">Dépenses cumulées ({c.controllerDays} j)</p><b>{pct(g.adsTotal)}</b><p className="text-[11px] text-muted-foreground">aujourd&apos;hui {pct(g.spendToday)}</p></div>
               <div><p className="text-xs text-muted-foreground">Budget CIBLE des commandes obtenues</p><b>{pct(g.targetBudgetTotal)}</b><p className="text-[11px] text-muted-foreground">Σ commandes × CPL cible (produit sans cohorte mûre = 0)</p></div>
               <div><p className="text-xs text-muted-foreground">Budget BREAK-EVEN</p><b>{pct(g.breakEvenBudgetTotal)}</b><p className="text-[11px] text-muted-foreground">Σ commandes × CPL break-even</p></div>
               <div><p className="text-xs text-muted-foreground">Dépassement du budget cible</p><b className={g.overTarget > 0 ? "text-red-600" : "text-green-700"}>{pct(g.overTarget)}</b></div>
               <div><p className="text-xs text-muted-foreground">Perte maximale potentielle</p><b className="text-red-600">{gs ? pct(gs.maxPotentialLoss) : pct(g.potentialLossNow)}</b><p className="text-[11px] text-muted-foreground">perte déjà au-delà du break-even {pct(g.potentialLossNow)} + budgets actifs restants du jour sans aucune commande</p></div>
-              <div><p className="text-xs text-muted-foreground">Risque supplémentaire autorisé</p><b>{pct(g.riskRoom)}</b><p className="text-[11px] text-muted-foreground">plafond {pct(c.maxLossPerDay)} − perte déjà prévue aujourd&apos;hui ({pct(Math.max(0, -g.netToday))})</p></div>
-              <div><p className="text-xs text-muted-foreground">Budget de testing restant (vague {pct(c.testWaveBudget)})</p><b>{pct(g.testsRoom)}</b><p className="text-[11px] text-muted-foreground">vague dépensée {pct(g.testWaveSpent)} · produits en test {g.testingProducts}/{c.maxTestProducts} · comptes {g.testingAccounts}/{c.maxTestAccounts}</p></div>
+              <div><p className="text-xs text-muted-foreground">Risque supplémentaire autorisé</p><b>{incomplete ? "Contrôle incomplet" : pct(g.riskRoom)}</b><p className="text-[11px] text-muted-foreground">plafond {pct(c.maxLossPerDay)} − perte déjà prévue aujourd&apos;hui ({pct(Math.max(0, -g.netToday))})</p></div>
+              <div><p className="text-xs text-muted-foreground">Budget de testing restant (vague {pct(c.testWaveBudget)})</p><b>{incomplete ? "Contrôle incomplet" : pct(g.testsRoom)}</b><p className="text-[11px] text-muted-foreground">vague dépensée {pct(g.testWaveSpent)} · produits en test {g.testingProducts}/{c.maxTestProducts} · comptes {g.testingAccounts}/{c.maxTestAccounts}</p></div>
               <div><p className="text-xs text-muted-foreground">Dépenses ENGAGÉES (campagnes actives)</p><b>{gs ? pct(gs.engagedDaily) : "—"}</b><p className="text-[11px] text-muted-foreground">budgets journaliers actifs{gs ? ` · restant aujourd'hui ${pct(gs.engagedRemainingToday)}` : ""}</p></div>
             </div>
+            {glog.length > 0 && <p className="mt-2 text-[11px] text-muted-foreground">Exécutions (24 h) : {glog.length} · dernière {new Date(glog[0].at).toLocaleTimeString("fr-MA", { timeZone: "Africa/Casablanca" })} ({glog[0].read} sources) · alertes envoyées au total : {glog.reduce((t, x) => t + x.sent, 0)} {glog.reduce((t, x) => t + x.sent, 0) === 0 && "(aucun canal d'envoi configuré : alertes visibles ici seulement)"}</p>}
             {gs && gs.alerts.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">{gs.alerts.map((a, i) => <li key={i} className={a.level === "rouge" ? "text-red-700" : "text-amber-700"}>{a.text}</li>)}</ul>}
             {gs && <details className="mt-2 text-xs"><summary className="cursor-pointer">Détail par compte ({gs.accounts.length}) et campagnes actives ({gs.activeCampaigns.length})</summary>
               <table className="mt-1 w-full"><thead><tr className="text-left"><th>Compte</th><th className="text-right">Dépensé auj.</th><th className="text-right">Campagnes actives</th><th className="text-right">Budget engagé /j</th><th>Lecture</th></tr></thead>
@@ -180,7 +183,7 @@ export default async function ProfitControllerPage() {
             {d.products.map((p) => (
               <tr key={p.productId} className="border-t align-top">
                 <td className="p-2"><Badge l={p.light} /></td>
-                <td className="p-2 font-medium">{p.name} <WinBadge w={p.winner} /><p className="max-w-[320px] whitespace-normal text-[11px] font-normal text-muted-foreground">{p.advice}</p>
+                <td className="p-2 font-medium">{p.name} <WinBadge w={p.winner} /><p className="max-w-[320px] whitespace-normal text-[11px] font-normal text-muted-foreground">{incomplete ? "Contrôle incomplet — aucun nouveau budget recommandé." : p.advice}</p>
                   {p.leadsNeeded != null && <p className="max-w-[320px] whitespace-normal text-[11px] font-normal text-muted-foreground">
                     Pour {m(p.dailyAvgSpend)} DH/j à la cible : ≈ {p.leadsNeeded} cmd, ≈ {p.deliveriesNeeded} livrées, net prévu ≈ {m(p.expectedNet)} DH/j</p>}
                 </td>

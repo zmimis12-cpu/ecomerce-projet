@@ -210,21 +210,24 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
     const obs = observedResult(pf, fObs, ads, revenue);
     const rates = funnelRates(f);
     const histRates = { c: hc ?? 0, s: hs ?? 0, d: hd ?? 0 };
-    const be = breakEven(pf, histRates.c, histRates.s, histRates.d);
+    // Seuils/simulations = barème ACTUEL (confirmation + emballage facturés à la livraison). Résultats observés = charges réelles historiques (inchangées).
+    const pfFwd: ProductFinance = { ...pf, confirmCost: cfg.simConfirmCost, shipCost: cfg.simPackagingCost, deliveredCost: cfg.simDeliveryCost, chargesOnDelivery: true };
+    const be = breakEven(pfFwd, histRates.c, histRates.s, histRates.d);
     const tg = targets(be, histRates.c, pf.targetProfitPerDelivered);
     const fc = mode === "acquisition" ? forecastFunnel(f, histRates) : f;
     const fcRes = mode === "acquisition" ? observedResult(pf, fc, ads, revenue + (fc.delivered - f.delivered) * (pf.pricePerDelivered ?? 0)) : obs;
     const status = classify(pf, f, fcRes.resultPerDelivered, { spendReconciled: reconciled, cfg });
-    const bb = budgetBreakEven(pf, f.leads, histRates.c, histRates.s, histRates.d);
+    const bb = budgetBreakEven(pfFwd, f.leads, histRates.c, histRates.s, histRates.d);
     return {
       product_id: p.id, name: p.name, sku: p.sku, funnel: f, rates, ads: r2(ads),
       histRates: { c: hc, s: hs, d: hd, closedCount: closedHist.length },
       observed: obs, forecast: { delivered: r2(fc.delivered), result: fcRes.result, resultPerDelivered: fcRes.resultPerDelivered },
       breakEven: be, targets: tg, budgetBreakEven: bb,
-      minDeliveryRate: f.leads ? minDeliveryRate(pf, histRates.c, histRates.s, ads / f.leads) : null,
+      minDeliveryRate: f.leads ? minDeliveryRate(pfFwd, histRates.c, histRates.s, ads / f.leads) : null,
       receivable: r2(set.filter((o) => DELIVERED.has(o.status) && !o.is_paid).reduce((s, o) => s + Number(o.total_amount_mad ?? 0) * share(o, p.id) - deliveryFee(o) * share(o, p.id), 0)),
       potentialRevenue: r2(set.filter((o) => !["cancelled", "refused", "returned", "refused_delivery"].includes(o.status)).reduce((s, o) => s + Number(o.total_amount_mad ?? 0) * share(o, p.id), 0)),
       pf: { ...pf, pricePerDelivered: r2(pf.pricePerDelivered ?? 0), supplierCost: pf.supplierCost == null ? null : r2(pf.supplierCost), deliveredCost: r2(pf.deliveredCost), shipCost: r2(pf.shipCost), confirmCost: r2(pf.confirmCost) },
+      pfFwd,
       editor: edSplit,
       missingCosts, status, statusLabel: STATUS_LABEL[status],
     };

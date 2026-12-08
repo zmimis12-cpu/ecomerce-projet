@@ -356,7 +356,7 @@ export async function POST(request: NextRequest) {
       metadata: {
         ...(body.tracking && typeof body.tracking === "object"
           ? Object.fromEntries(Object.entries(body.tracking as Record<string, unknown>)
-              .filter(([k, v]) => ["gclid", "gbraid", "wbraid", "utm_source", "utm_campaign"].includes(k) && typeof v === "string")
+              .filter(([k, v]) => ["gclid", "gbraid", "wbraid", "utm_source", "utm_campaign", "hz_adset", "hz_ad"].includes(k) && typeof v === "string")
               .map(([k, v]) => [k, String(v).slice(0, 200)]))
           : {}),
         ...(isDuplicate && dupReason ? { dup_reason: dupReason } : {}),

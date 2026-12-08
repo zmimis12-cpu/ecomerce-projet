@@ -138,15 +138,31 @@ test("feux : vert / orange / rouge / insuffisant / dépense sans commande", () =
 const projecteur: ProductFinance = { pricePerDelivered: 549, supplierCost: 360, supplierTerms: "delivered", deliveredCost: 35, shipCost: 5, failCost: 0, confirmCost: 10, leadCost: 0, targetProfitPerDelivered: null, editorCost: 15 };
 const split: ProductFinance = { ...projecteur, pricePerDelivered: 650, supplierCost: 450 };
 
-test("seuils de référence : Projecteur 51,15 / 38,36 et SPLIT 64,53 / 48,40 (montage 15 inclus)", () => {
-  // Projecteur : cohortes mûres 249 reçues → 171 confirmées → 169 expédiées → 110 livrées
-  const bp = breakEven(projecteur, 171 / 249, 169 / 171, 110 / 169);
-  assert.ok(Math.abs(bp.cplBreakEven - 51.15) < 0.02, String(bp.cplBreakEven));
-  assert.ok(Math.abs(targetsFromAdRoi(bp, 171 / 249, 169 / 171, 33.33)!.cplTarget - 38.36) < 0.02);
-  // SPLIT : 86 → 60 → 60 → 43
-  const bs = breakEven(split, 60 / 86, 1, 43 / 60);
-  assert.ok(Math.abs(bs.cplBreakEven - 64.53) < 0.02, String(bs.cplBreakEven));
-  assert.ok(Math.abs(targetsFromAdRoi(bs, 60 / 86, 1, 33.33)!.cplTarget - 48.4) < 0.02);
+const projD: ProductFinance = { ...projecteur, chargesOnDelivery: true };
+const splitD: ProductFinance = { ...split, chargesOnDelivery: true };
+test("09/12 : confirmation 10 + emballage 5 facturés à la livraison → marges 124 / 135, seuils 54,78/41,08 et 67,50/50,63", () => {
+  // marge avant pub par livrée : 549−360−35−15−10−5 = 124 ; 650−450−35−15−10−5 = 135
+  const bp = breakEven(projD, 110 / 249, 1, 1); // livraison globale 110/249
+  assert.ok(Math.abs(bp.cpaDeliveredBreakEven! - 124) < 0.01, String(bp.cpaDeliveredBreakEven));
+  assert.ok(Math.abs(bp.cplBreakEven - 54.78) < 0.01, String(bp.cplBreakEven));
+  assert.ok(Math.abs(targetsFromAdRoi(bp, 110 / 249, 1, 33.33)!.cplTarget - 41.08) < 0.02);
+  const bs = breakEven(splitD, 43 / 86, 1, 1);
+  assert.ok(Math.abs(bs.cpaDeliveredBreakEven! - 135) < 0.01);
+  assert.ok(Math.abs(bs.cplBreakEven - 67.5) < 0.01, String(bs.cplBreakEven));
+  assert.ok(Math.abs(targetsFromAdRoi(bs, 43 / 86, 1, 33.33)!.cplTarget - 50.63) < 0.02);
+});
+test("09/12 : l ancien barème (par confirmée/expédiée) reste calculable et différent ; l observé n est pas réécrit", () => {
+  const old = breakEven(projecteur, 171 / 249, 169 / 171, 110 / 169);
+  assert.ok(Math.abs(old.cplBreakEven - 51.15) < 0.02);
+  const fx: Funnel = { leads: 10, confirmed: 8, shipped: 8, delivered: 4, paid: 0, failed: 4, inTransit: 0, toShip: 0, pendingLeads: 0 };
+  assert.equal(observedResult(projecteur, fx, 0).confirmation, 80); // charges historiques réelles : par confirmée
+  assert.equal(observedResult(projD, fx, 0).confirmation, 80);      // observedResult ne lit pas le drapeau
+});
+test("09/12 : scénario + taux de livraison minimum cohérents avec le nouveau barème", () => {
+  const sc = scenario(projD, 100, 1, 1, 110 / 249, 100 * 54.78);
+  assert.ok(Math.abs(sc.result) < 5, String(sc.result)); // CPL = break-even → résultat ≈ 0
+  const md = minDeliveryRate(projD, 1, 1, 54.78)!;
+  assert.ok(Math.abs(md - 110 / 249) < 0.002, String(md));
 });
 
 test("montage vidéo : retranché du break-even et du résultat observé, ignoré si non défini", () => {

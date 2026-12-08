@@ -16,6 +16,7 @@ type Row = {
   budgetBreakEven: { budget: number; expectedRevenue: number; roasBreakEven: number | null };
   minDeliveryRate: number | null; receivable: number; potentialRevenue: number;
   pf: ProductFinance;
+  pfFwd: ProductFinance;
 };
 
 const m = (n: number | null | undefined) => (n == null ? "N/A" : Math.round(n).toLocaleString("fr-MA"));
@@ -45,7 +46,7 @@ function Simulator({ r }: { r: Row }) {
           {["Livraison", "Livrées", "CA", "Fournisseur", "Logistique+conf", "Retours", "Pub", "Résultat", "/ livrée", "CPL max", "CPA conf. max", "CPA livré max", "CPA livré cible", "ROAS BE", "Taux livr. min"].map((h) => <th key={h} className="px-2 py-1">{h}</th>)}
         </tr></thead>
         <tbody>{rates.map((d, i) => {
-          const sc = scenario(r.pf, leads, c, s, d, r.ads);
+          const sc = scenario(r.pfFwd, leads, c, s, d, r.ads);
           return (
             <tr key={i} className={cn("border-t", i === rates.length - 1 && r.histRates.d != null && "bg-blue-50")}>
               <td className="px-2 py-1 font-semibold">{Math.round(d * 100)} %{i === 6 ? " (perso)" : i === 7 ? " (réel)" : ""}</td>
@@ -129,7 +130,7 @@ export function FinanceProductsTable({ rows, mode }: { rows: Row[]; mode: string
                       <div>
                         <p className="mb-1 text-xs font-semibold">Seuils (taux historiques)</p>
                         <Line k="CPL / CPA conf. / CPA livré actuels" v={`${m(o.cpl)} / ${m(o.cpaConfirmed)} / ${m(o.cpaDelivered)}`} />
-                        <Line k="CPL max (0 profit)" v={m(r.breakEven.cplBreakEven)} f="M = q(P − C − CL) − c·CC − c·s·CE − c·s·(1−d)·CR − CF" />
+                        <Line k="CPL max (0 profit)" v={m(r.breakEven.cplBreakEven)} f="M = q(P − C − CL − ED − CC − CE) − c·s·(1−d)·CR − CF (confirmation + emballage à la livraison)" />
                         <Line k="CPA confirmé max" v={m(r.breakEven.cpaConfirmedBreakEven)} f="M ÷ c" />
                         <Line k="CPA livré max" v={m(r.breakEven.cpaDeliveredBreakEven)} f="M ÷ q" />
                         <Line k="CPL / CPA conf. / CPA livré cibles" v={r.targets ? `${m(r.targets.cplTarget)} / ${m(r.targets.cpaConfirmedTarget)} / ${m(r.targets.cpaDeliveredTarget)}` : "objectif non défini"} />

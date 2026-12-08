@@ -27,6 +27,8 @@ export interface ProductFinance {
   failCost: number;
   /** CC : coût par commande confirmée */
   confirmCost: number;
+  /** true = confirmation (CC) et emballage (CE) facturés UNIQUEMENT à la livraison (barème actuel, pas rétroactif) */
+  chargesOnDelivery?: boolean;
   /** CF : coût par lead */
   leadCost: number;
   /** Objectif de bénéfice par livrée (null = pas défini) */
@@ -83,6 +85,12 @@ export function funnelRates(f: Funnel) {
   };
 }
 
+/** Charges variables selon le barème : par confirmée / expédiée (historique) ou par livrée (barème actuel). */
+export function chargeBasis(pf: ProductFinance) {
+  const od = !!pf.chargesOnDelivery;
+  return { perConfirmed: od ? 0 : pf.confirmCost, perShipped: od ? 0 : pf.shipCost, perDelivered: od ? pf.confirmCost + pf.shipCost : 0 };
+}
+
 // ── 2. Coûts réellement engagés + résultat observé ──────────────────────────
 
 export function observedResult(pf: ProductFinance, f: Funnel, adSpend: number, revenueDelivered?: number) {
@@ -122,10 +130,12 @@ export function breakEven(pf: ProductFinance, c: number, s: number, d: number) {
   const sup = supplierSplit(pf);
   const P = pf.pricePerDelivered ?? 0;
   const q = c * s * d;
+  // (chargesOnDelivery : CC et CE passent dans la marge unitaire par livrée)
   // M = q(P − C − CL − ED) − c·CC − c·s·CE − c·s·(1−d)·CR − CF
-  const M = q * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0))
-    - c * pf.confirmCost
-    - c * s * (pf.shipCost + sup.perShipped)
+  const cb = chargeBasis(pf);
+  const M = q * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0) - cb.perDelivered)
+    - c * cb.perConfirmed
+    - c * s * (cb.perShipped + sup.perShipped)
     - c * s * (1 - d) * pf.failCost
     - pf.leadCost;
   return {
@@ -193,9 +203,10 @@ export function budgetBreakEven(pf: ProductFinance, leads: number, c: number, s:
 export function minDeliveryRate(pf: ProductFinance, c: number, s: number, cpl: number): Rate {
   const sup = supplierSplit(pf);
   const P = pf.pricePerDelivered ?? 0;
-  const k = c * s * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0) + pf.failCost);
+  const cb = chargeBasis(pf);
+  const k = c * s * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0) - cb.perDelivered + pf.failCost);
   if (k <= 0) return null;
-  const need = cpl + c * pf.confirmCost + c * s * (pf.shipCost + sup.perShipped) + c * s * pf.failCost + pf.leadCost;
+  const need = cpl + c * cb.perConfirmed + c * s * (cb.perShipped + sup.perShipped) + c * s * pf.failCost + pf.leadCost;
   const d = need / k;
   return d > 1 ? null : Math.max(0, r2(d * 10000) / 10000);
 }
@@ -208,7 +219,8 @@ export function scenario(pf: ProductFinance, leads: number, c: number, s: number
   const confirmed = leads * c, shipped = confirmed * s, delivered = shipped * d, failed = shipped - delivered;
   const revenue = delivered * P;
   const supplier = delivered * sup.perDelivered + shipped * sup.perShipped;
-  const logistics = confirmed * pf.confirmCost + shipped * pf.shipCost + delivered * (pf.deliveredCost + (pf.editorCost ?? 0)) + leads * pf.leadCost;
+  const cb = chargeBasis(pf);
+  const logistics = confirmed * cb.perConfirmed + shipped * cb.perShipped + delivered * (pf.deliveredCost + (pf.editorCost ?? 0) + cb.perDelivered) + leads * pf.leadCost;
   const returns = failed * pf.failCost;
   const result = revenue - supplier - logistics - returns - adSpend;
   const be = breakEven(pf, c, s, d);

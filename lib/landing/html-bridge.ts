@@ -68,7 +68,7 @@ var name=(nameEl&&nameEl.value||'').trim(),phone=(phoneEl&&phoneEl.value||'').re
 var err=[];if(name.length<3)err.push('name');if(!/^(?:\\+212|00212|0)[5-8]\\d{8}$/.test(phone))err.push('phone');if(!city)err.push('city');
 if(err.length){lpf('err',err.join(','));msg(err[0]==='name'?'دخل الاسم الكامل':err[0]==='phone'?'دخل رقم هاتف مغربي صحيح (06 أو 07)':'اختار المدينة');return}
 var o=offer();busy=true;if(btn){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='جاري الإرسال…'}
-var tr={};['gclid','gbraid','wbraid','utm_source','utm_campaign'].forEach(function(k){var v=Q.get(k);if(v)tr[k]=v.slice(0,200)});
+var tr={};['gclid','gbraid','wbraid','utm_source','utm_campaign','hz_adset','hz_ad'].forEach(function(k){var v=Q.get(k);if(v)tr[k]=v.slice(0,200)});
 var body={customer_name:name,customer_phone:phone,customer_city:cityFix(city),customer_address:'سيتم تأكيد العنوان عبر الهاتف',quantity:o.qty,offer_id:o.id,bundle_price:o.price,bumps:[],variants:[],product_id:C.productId,product_slug:C.slug,meta_pixel_id:C.pixelId,meta_fbp:ck('_fbp'),meta_fbc:ck('_fbc'),tiktok_pixel_id:C.tiktokPixelId,tiktok_ttp:ck('_ttp'),tiktok_ttclid:Q.get('ttclid'),creative_code:cr()};
 if(Object.keys(tr).length)body.tracking=tr;
 fetch('/api/public/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(d){
