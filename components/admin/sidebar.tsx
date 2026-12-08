@@ -70,6 +70,7 @@ const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin/finance",                label: "Finance",           icon: BarChart3, exact: true },
       { href: "/admin/finance/reconciliation", label: "Réconciliation",    icon: Shield },
+      { href: "/admin/finance/controller",     label: "Profit Controller", icon: Shield },
       { href: "/admin/finance/produits",       label: "Finance produits",  icon: BarChart3 },
       { href: "/admin/finance/pub",            label: "Réconciliation pub", icon: Shield },
       { href: "/admin/profitability",          label: "Rentabilité",       icon: BarChart3 },

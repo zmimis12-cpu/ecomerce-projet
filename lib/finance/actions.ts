@@ -71,3 +71,23 @@ export async function mapCampaignToProduct(formData: FormData) {
   revalidatePath("/admin/finance/pub");
   revalidatePath("/admin/finance/produits");
 }
+
+/** Réglages du Profit Controller (objectif % de rentabilité pub, plafonds de protection) — ne touche pas aux autres réglages. */
+export async function saveControllerConfig(formData: FormData) {
+  await requireRole(["super_admin", "admin"]);
+  const cfg = await getFinanceConfig();
+  const n = (k: string, d: number) => { const v = num(formData.get(k)); return v == null || v < 0 ? d : v; };
+  const next = {
+    ...cfg,
+    adProfitTargetPct: n("adProfitTargetPct", cfg.adProfitTargetPct),
+    testBudgetPerProduct: n("testBudgetPerProduct", cfg.testBudgetPerProduct),
+    testBudgetPerCreative: n("testBudgetPerCreative", cfg.testBudgetPerCreative),
+    maxLossPerDay: n("maxLossPerDay", cfg.maxLossPerDay),
+    maxLossPerProduct: n("maxLossPerProduct", cfg.maxLossPerProduct),
+    controllerDays: Math.max(1, Math.min(30, Math.round(n("controllerDays", cfg.controllerDays)))),
+  };
+  await supabaseAdmin.from("app_settings").upsert([
+    { key: "finance_config", value: JSON.stringify(next), category: "finance", label: "Réglages moteur financier" },
+  ] as never, { onConflict: "key" });
+  revalidatePath("/admin/finance/controller");
+}

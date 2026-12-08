@@ -32,16 +32,20 @@ type Prod = { id: string; name: string; sku: string | null; sale_price_mad: numb
 
 export interface FinanceConfig extends ClassifyConfig {
   confirmCostDefault: number; confirmCostByAgent: Record<string, number>; targetProfitDefault: number | null;
+  /** Profit Controller : objectif bénéfice net ÷ pub (%), plafonds de protection (DH), fenêtre d'analyse (jours) */
+  adProfitTargetPct: number; testBudgetPerProduct: number; testBudgetPerCreative: number;
+  maxLossPerDay: number; maxLossPerProduct: number; controllerDays: number;
 }
 
 export async function getFinanceConfig(): Promise<FinanceConfig> {
   const { data } = await supabaseAdmin.from("app_settings").select("value").eq("key", "finance_config").maybeSingle();
   let v: Partial<FinanceConfig> = {};
   try { const raw = (data as { value?: unknown } | null)?.value; v = (typeof raw === "string" ? JSON.parse(raw) : raw) ?? {}; } catch { v = {}; }
-  return { ...DEFAULT_CLASSIFY, confirmCostDefault: 6, confirmCostByAgent: {}, targetProfitDefault: null, ...v } as FinanceConfig;
+  return { ...DEFAULT_CLASSIFY, confirmCostDefault: 6, confirmCostByAgent: {}, targetProfitDefault: null,
+    adProfitTargetPct: 33.33, testBudgetPerProduct: 600, testBudgetPerCreative: 150, maxLossPerDay: 1000, maxLossPerProduct: 1500, controllerDays: 7, ...v } as FinanceConfig;
 }
 
-async function all<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+export async function all<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; ; i += 1000) {
     const { data } = await build(i, i + 999);

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   observedResult, breakEven, targets, budgetBreakEven, funnelRates, scenario,
-  forecastFunnel, minDeliveryRate, classify, type ProductFinance, type Funnel,
+  forecastFunnel, minDeliveryRate, classify, targetsFromAdRoi, trafficLight, type ProductFinance, type Funnel,
 } from "./engine";
 
 const pf: ProductFinance = {
@@ -114,4 +114,22 @@ test("classification : 100 % sur 2 colis ≠ winner", () => {
   assert.equal(classify(pf, f, 49.71, { spendReconciled: true }), "rentable_sous_objectif");
   assert.equal(classify(pf, f, 2, { spendReconciled: true }), "break_even");
   assert.equal(classify(pf, f, 80, { spendReconciled: true }), "candidat_scaling");
+});
+
+test("objectif 33,33 % : break-even 52,08 → target 39,06", () => {
+  const be = { q: 0.42, marginPerLead: 52.08, cplBreakEven: 52.08, cpaConfirmedBreakEven: null, cpaShippedBreakEven: null, cpaDeliveredBreakEven: 124, profitableEvenWithFreeAds: true };
+  const tg = targetsFromAdRoi(be, 0.7, 1, 33.33)!;
+  assert.ok(Math.abs(tg.cplTarget - 39.07) < 0.02);
+  assert.ok(Math.abs(tg.cpaConfirmedTarget! - 55.81) < 0.05);
+  assert.ok(Math.abs(tg.cpaDeliveredTarget! - 93) < 0.05);
+  assert.equal(targetsFromAdRoi(be, 0.7, 1, null), null);
+});
+
+test("feux : vert / orange / rouge / insuffisant / dépense sans commande", () => {
+  assert.equal(trafficLight(300, 10, 39.06, 52.08).light, "vert");
+  assert.equal(trafficLight(450, 10, 39.06, 52.08).light, "orange");
+  assert.equal(trafficLight(600, 10, 39.06, 52.08).light, "rouge");
+  assert.equal(trafficLight(60, 2, 39.06, 52.08).light, "insuffisant");
+  assert.equal(trafficLight(30, 0, 39.06, 52.08).light, "insuffisant");
+  assert.equal(trafficLight(110, 0, 39.06, 52.08).light, "rouge");
 });

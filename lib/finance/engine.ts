@@ -146,6 +146,38 @@ export function targets(be: ReturnType<typeof breakEven>, c: number, target: num
   };
 }
 
+/**
+ * Objectif de rentabilité publicitaire en % (bénéfice net ÷ pub, ex. 33,33 %).
+ * Target CPL = break-even CPL ÷ (1 + objectif). Pour 52,08 DH et 33,33 % → 39,06 DH.
+ */
+export function targetsFromAdRoi(be: ReturnType<typeof breakEven>, c: number, s: number, roiPct: number | null) {
+  if (roiPct == null || roiPct < 0 || be.cplBreakEven <= 0) return null;
+  const k = 1 + roiPct / 100;
+  const cpl = be.cplBreakEven / k;
+  return {
+    cplTarget: r2(cpl),
+    cpaConfirmedTarget: c > 0 ? r2(cpl / c) : null,
+    cpaShippedTarget: c * s > 0 ? r2(cpl / (c * s)) : null,
+    cpaDeliveredTarget: be.cpaDeliveredBreakEven != null ? r2(be.cpaDeliveredBreakEven / k) : null,
+  };
+}
+
+export type Light = "vert" | "orange" | "rouge" | "insuffisant";
+
+/**
+ * Feu tricolore sur le CPL (pub ÷ commandes reçues) d'une campagne / ad set / créatif.
+ * VERT ≤ target · ORANGE ≤ break-even · ROUGE > break-even · INSUFFISANT si l'échantillon est trop petit
+ * (dépense < 1,5 × break-even CPL et moins de minLeads commandes). Dépense ≥ 2 × break-even sans commande = ROUGE.
+ */
+export function trafficLight(spend: number, leads: number, cplTarget: number | null, cplBreakEven: number, minLeads = 5): { light: Light; cpl: number | null } {
+  const cpl = leads > 0 ? r2(spend / leads) : null;
+  if (cplBreakEven <= 0) return { light: "rouge", cpl };
+  if (leads === 0) return { light: spend >= 2 * cplBreakEven ? "rouge" : "insuffisant", cpl };
+  if (leads < minLeads && spend < 1.5 * cplBreakEven * leads) return { light: "insuffisant", cpl };
+  if (cplTarget != null && cpl! <= cplTarget) return { light: "vert", cpl };
+  return { light: cpl! <= cplBreakEven ? "orange" : "rouge", cpl };
+}
+
 /** Budget pub max (0 profit) et ROAS break-even pour un nombre de leads donné. */
 export function budgetBreakEven(pf: ProductFinance, leads: number, c: number, s: number, d: number) {
   const be = breakEven(pf, c, s, d);
