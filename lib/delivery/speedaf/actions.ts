@@ -1,4 +1,5 @@
 "use server";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * Actions Speedaf (envoi, étiquette, annulation, réglages). Le appCode ne quitte jamais le serveur.
  */
@@ -192,7 +193,7 @@ export async function sendOrderToSpeedaf(orderId: string, cityOverride?: string)
     parcelWeight: Math.round(cfg.defaultWeightKg * qty * 1000) / 1000,
     piece: 1,
     goodsQTY: itemList.reduce((t, i) => t + i.goodsQTY, 0),
-    codFee: Math.round(Number(o.total_amount_mad) * 100) / 100,
+    codFee: Math.round(codForCarrier(o.total_amount_mad) * 100) / 100,
     currencyType: "MAD",
     pickUpAging: 0,
     remark: (o.notes ?? "").slice(0, 200),

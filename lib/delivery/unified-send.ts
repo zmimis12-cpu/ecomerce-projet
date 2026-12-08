@@ -1,4 +1,5 @@
 "use server";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/unified-send.ts
  *
@@ -216,7 +217,7 @@ export async function unifiedSendToDigylog(
       phone,
       address:     order.customer_address || "N/A",
       city:        order.customer_city,
-      price:       order.total_amount_mad,
+      price:       codForCarrier(order.total_amount_mad),
       refs,
       openproduct: 1,
       port:        (dg.default_port ?? 1) as 1 | 2,

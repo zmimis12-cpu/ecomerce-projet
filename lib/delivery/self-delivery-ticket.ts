@@ -1,4 +1,5 @@
 "use server";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 import { requireRole } from "@/lib/auth/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
@@ -285,7 +286,7 @@ export async function generateSelfDeliveryTicket(
   // total de la commande, jamais de "net" après déduction d'un frais.
   // Livraison gratuite annoncée au client : le ticket montre UNIQUEMENT le total.
   // La part du livreur reste interne (enregistrée sur la commande pour le dashboard).
-  textCenterArabic(`${o.total_amount_mad.toFixed(0)} DH`, colB + (X1 - colB) / 2, row3Top - 27, { bold: true, size: 15 });
+  textCenterArabic(`${codForCarrier(o.total_amount_mad).toFixed(0)} DH`, colB + (X1 - colB) / 2, row3Top - 27, { bold: true, size: 15 });
 
   // ── Rangée 4: Ville (grande, centrée) ─────────────────────────────────────
   const row4Top = row3Top - row3H;

@@ -1,4 +1,5 @@
 "use server";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/batch/actions.ts
  * Server actions for delivery batch management.
@@ -447,7 +448,7 @@ export async function sendBatchToDigylog(batchId: string) {
       phone:       normalizePhone(o.customer_phone),
       address:     o.customer_address || "N/A",
       city:        o.customer_city,
-      price:       o.total_amount_mad,
+      price:       codForCarrier(o.total_amount_mad),
       refs,
       openproduct: 1 as const,
       port:        (settings.default_port ?? 1) as 1|2,

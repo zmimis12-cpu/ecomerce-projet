@@ -1,4 +1,5 @@
 "use server";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/shipment-actions.ts
  * Server actions for Digylog delivery operations.
@@ -140,7 +141,7 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
       phone,
       address:     o.customer_address || "N/A",
       city:        o.customer_city,
-      price:       o.total_amount_mad,
+      price:       codForCarrier(o.total_amount_mad),
       refs,
       openproduct: 1 as const,
       port:        (settings.default_port ?? 1) as 1 | 2,
