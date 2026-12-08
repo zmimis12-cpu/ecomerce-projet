@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { getProfitController, type CtrlLine } from "@/lib/finance/controller";
 import { saveControllerConfig } from "@/lib/finance/actions";
+import { getGuardState } from "@/lib/finance/guard";
 
 export const metadata: Metadata = { title: "Profit Controller" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,13 @@ const LIGHT: Record<string, { dot: string; label: string; cls: string }> = {
   insuffisant: { dot: "⚪", label: "Données insuffisantes", cls: "bg-slate-100 text-slate-700" },
 };
 const Badge = ({ l }: { l: string }) => <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold ${LIGHT[l].cls}`}>{LIGHT[l].dot} {LIGHT[l].label}</span>;
+const WIN: Record<string, { label: string; cls: string }> = {
+  aucun: { label: "—", cls: "text-muted-foreground" },
+  potentiel: { label: "🟡 Winner potentiel", cls: "bg-yellow-100 text-yellow-800" },
+  financier: { label: "🟢 Winner financier", cls: "bg-green-100 text-green-800" },
+  scalable: { label: "🏆 Winner scalable", cls: "bg-emerald-200 text-emerald-900" },
+};
+const WinBadge = ({ w }: { w: string }) => <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold ${WIN[w].cls}`}>{WIN[w].label}</span>;
 const cls = (n: number) => (n >= 0 ? "text-green-700" : "text-red-600");
 
 function Lines({ rows, title }: { rows: CtrlLine[]; title: string }) {
@@ -26,6 +34,7 @@ function Lines({ rows, title }: { rows: CtrlLine[]; title: string }) {
           <th className="p-2">Statut</th><th className="p-2">Nom</th><th className="p-2">Produit</th><th className="p-2 text-right">Pub DH</th>
           <th className="p-2 text-right">Cmd</th><th className="p-2 text-right">Conf.</th><th className="p-2 text-right">CPL</th>
           <th className="p-2 text-right">Cible</th><th className="p-2 text-right">Break-even</th><th className="p-2 text-right">Résultat prév.</th>
+          <th className="p-2">Winner (cohortes mûres)</th><th className="p-2 text-right">Colis clôturés / résultat réel</th>
         </tr></thead>
         <tbody>
           {rows.map((l) => (
@@ -40,9 +49,11 @@ function Lines({ rows, title }: { rows: CtrlLine[]; title: string }) {
               <td className="p-2 text-right font-mono">{m(l.cplTarget)}</td>
               <td className="p-2 text-right font-mono">{m(l.cplBreakEven)}</td>
               <td className={`p-2 text-right font-mono ${l.projected == null ? "" : cls(l.projected)}`}>{m(l.projected)}</td>
+              <td className="p-2"><WinBadge w={l.winner} /></td>
+              <td className="p-2 text-right font-mono">{l.matureClosed} / {l.realResult == null ? "N/A" : m(l.realResult)}</td>
             </tr>
           ))}
-          {!rows.length && <tr><td colSpan={10} className="p-3 text-muted-foreground">Aucune dépense sur la période.</td></tr>}
+          {!rows.length && <tr><td colSpan={12} className="p-3 text-muted-foreground">Aucune dépense sur la période.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -51,7 +62,7 @@ function Lines({ rows, title }: { rows: CtrlLine[]; title: string }) {
 
 export default async function ProfitControllerPage() {
   await requireRole(["super_admin", "admin", "manager", "finance"]);
-  const d = await getProfitController();
+  const [d, gs] = await Promise.all([getProfitController(), getGuardState()]);
   const c = d.cfg;
   return (
     <div className="space-y-5">
@@ -84,10 +95,30 @@ export default async function ProfitControllerPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Dépense déjà engagée aujourd&apos;hui</p><p className="text-xl font-bold">{pct(g.spendToday)}</p>
               <p className="text-[11px] text-muted-foreground">dont campagnes 🟢/🟠 : {pct(g.greenSpendToday)}</p></div>
-            <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Encore autorisé : campagnes rentables (🟢/🟠)</p><p className="text-xl font-bold">{pct(g.profitableRoom)}</p>
-              <p className="text-[11px] text-muted-foreground">plafond budget global {pct(c.dailyBudgetCap)}/j − déjà dépensé</p></div>
+            <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Plafond de dépense restant (≠ budget rentable)</p><p className="text-xl font-bold">{pct(g.profitableRoom)}</p>
+              <p className="text-[11px] text-muted-foreground">plafond global {pct(c.dailyBudgetCap)}/j − déjà dépensé. Ce n&apos;est PAS un budget rentable : le budget rentable = commandes × CPL cible (ci-dessous).</p></div>
             <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Encore autorisé : NOUVEAUX TESTS</p><p className="text-xl font-bold">{pct(g.testsRoom)}</p>
               <p className="text-[11px] text-muted-foreground">marge de risque du jour {pct(g.riskRoom)} (plafond perte {pct(c.maxLossPerDay)}) ∩ budgets de test restants</p></div>
+          </div>
+
+          <div className="rounded-xl border bg-card p-4 text-sm">
+            <p className="font-semibold">Garde globale — consolidation des {gs?.accountsTotal ?? 9} comptes Meta (+ dépenses non attribuées) {gs && <span className="ml-2 text-xs font-normal text-muted-foreground">mise à jour {new Date(gs.at).toLocaleString("fr-MA", { timeZone: "Africa/Casablanca" })} · {gs.accountsRead}/{gs.accountsTotal} comptes lus · alertes seulement, aucune pause automatique</span>}</p>
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div><p className="text-xs text-muted-foreground">Dépenses cumulées ({c.controllerDays} j)</p><b>{pct(g.adsTotal)}</b><p className="text-[11px] text-muted-foreground">aujourd&apos;hui {pct(g.spendToday)}</p></div>
+              <div><p className="text-xs text-muted-foreground">Budget CIBLE des commandes obtenues</p><b>{pct(g.targetBudgetTotal)}</b><p className="text-[11px] text-muted-foreground">Σ commandes × CPL cible (produit sans cohorte mûre = 0)</p></div>
+              <div><p className="text-xs text-muted-foreground">Budget BREAK-EVEN</p><b>{pct(g.breakEvenBudgetTotal)}</b><p className="text-[11px] text-muted-foreground">Σ commandes × CPL break-even</p></div>
+              <div><p className="text-xs text-muted-foreground">Dépassement du budget cible</p><b className={g.overTarget > 0 ? "text-red-600" : "text-green-700"}>{pct(g.overTarget)}</b></div>
+              <div><p className="text-xs text-muted-foreground">Perte maximale potentielle</p><b className="text-red-600">{gs ? pct(gs.maxPotentialLoss) : pct(g.potentialLossNow)}</b><p className="text-[11px] text-muted-foreground">perte déjà au-delà du break-even {pct(g.potentialLossNow)} + budgets actifs restants du jour sans aucune commande</p></div>
+              <div><p className="text-xs text-muted-foreground">Risque supplémentaire autorisé</p><b>{pct(g.riskRoom)}</b><p className="text-[11px] text-muted-foreground">plafond {pct(c.maxLossPerDay)} − perte déjà prévue aujourd&apos;hui ({pct(Math.max(0, -g.netToday))})</p></div>
+              <div><p className="text-xs text-muted-foreground">Budget de testing restant (vague {pct(c.testWaveBudget)})</p><b>{pct(g.testsRoom)}</b><p className="text-[11px] text-muted-foreground">vague dépensée {pct(g.testWaveSpent)} · produits en test {g.testingProducts}/{c.maxTestProducts} · comptes {g.testingAccounts}/{c.maxTestAccounts}</p></div>
+              <div><p className="text-xs text-muted-foreground">Dépenses ENGAGÉES (campagnes actives)</p><b>{gs ? pct(gs.engagedDaily) : "—"}</b><p className="text-[11px] text-muted-foreground">budgets journaliers actifs{gs ? ` · restant aujourd'hui ${pct(gs.engagedRemainingToday)}` : ""}</p></div>
+            </div>
+            {gs && gs.alerts.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">{gs.alerts.map((a, i) => <li key={i} className={a.level === "rouge" ? "text-red-700" : "text-amber-700"}>{a.text}</li>)}</ul>}
+            {gs && <details className="mt-2 text-xs"><summary className="cursor-pointer">Détail par compte ({gs.accounts.length}) et campagnes actives ({gs.activeCampaigns.length})</summary>
+              <table className="mt-1 w-full"><thead><tr className="text-left"><th>Compte</th><th className="text-right">Dépensé auj.</th><th className="text-right">Campagnes actives</th><th className="text-right">Budget engagé /j</th><th>Lecture</th></tr></thead>
+                <tbody>{gs.accounts.map((a) => <tr key={a.account} className="border-t"><td>{a.label}</td><td className="text-right">{m(a.spendToday)}</td><td className="text-right">{a.activeCampaigns}</td><td className="text-right">{m(a.engaged)}</td><td>{a.ok ? "OK" : `⚠ ${a.error ?? "non lisible"}`}</td></tr>)}</tbody></table>
+              <ul className="mt-1 list-disc pl-5">{gs.activeCampaigns.map((a) => <li key={a.id}>{a.account} · {a.name} · {m(a.budgetMad)} DH/j ({a.kind})</li>)}</ul></details>}
+            <p className="mt-2 text-[11px] text-muted-foreground">Charges fixes mensuelles : {pct(g.fixedMonthly)} DH → {pct(g.fixedWindow)} DH sur {c.controllerDays} j · résultat prévisionnel après charges fixes : <b className={cls(g.netAfterFixed)}>{pct(g.netAfterFixed)}</b>. Les charges fixes se règlent plus bas.</p>
           </div>
 
           <div className="rounded-xl border bg-card p-4 text-sm">
@@ -149,7 +180,7 @@ export default async function ProfitControllerPage() {
             {d.products.map((p) => (
               <tr key={p.productId} className="border-t align-top">
                 <td className="p-2"><Badge l={p.light} /></td>
-                <td className="p-2 font-medium">{p.name}<p className="max-w-[320px] whitespace-normal text-[11px] font-normal text-muted-foreground">{p.advice}</p>
+                <td className="p-2 font-medium">{p.name} <WinBadge w={p.winner} /><p className="max-w-[320px] whitespace-normal text-[11px] font-normal text-muted-foreground">{p.advice}</p>
                   {p.leadsNeeded != null && <p className="max-w-[320px] whitespace-normal text-[11px] font-normal text-muted-foreground">
                     Pour {m(p.dailyAvgSpend)} DH/j à la cible : ≈ {p.leadsNeeded} cmd, ≈ {p.deliveriesNeeded} livrées, net prévu ≈ {m(p.expectedNet)} DH/j</p>}
                 </td>
@@ -174,7 +205,8 @@ export default async function ProfitControllerPage() {
             <p className="font-semibold">{p.name} — break-even CPL {m(p.cplBreakEven)} DH · cible {m(p.cplTarget)} DH</p>
             <p>Cohorte mûre {b.period} : <b>{b.leads}</b> reçues → <b>{b.confirmed}</b> confirmées ({r(b.c)}) → <b>{b.shipped}</b> expédiées ({r(b.s)}) → <b>{b.delivered}</b> livrées ({r(b.d)} des expédiées) · {b.failed} retours/refus · {b.stuck} encore sans issue (comptées NON livrées). Taux de livraison global utilisé = <b>{b.qPct == null ? "N/A" : `${b.qPct} %`}</b> (livrées ÷ reçues).</p>
             <p>Cohorte récente non mûre {b.recent.period} : {b.recent.leads} reçues, {b.recent.delivered} livrées ({b.recent.qPct == null ? "N/A" : `${b.recent.qPct} %`}), {b.recent.inTransit} en route, {b.recent.pending} à traiter — à titre indicatif, remonte avec le temps.</p>
-            <p>Charges prises en compte (par unité) : prix {m(b.charges.price)} · achat {m(b.charges.supplier)} (payé à la livraison) · livraison {m(b.charges.delivery)} (livrées) · emballage {m(b.charges.ship)} (expédiées) · confirmation {m(b.charges.confirm)} (confirmées) · échec livraison {m(b.charges.fail)} · coût/lead {m(b.charges.lead)}.</p>
+            <p>Charges prises en compte (par unité) : prix {m(b.charges.price)} · achat {m(b.charges.supplier)} (payé à la livraison) · livraison {m(b.charges.delivery)} (livrées) · emballage {m(b.charges.ship)} (expédiées) · confirmation {m(b.charges.confirm)} (confirmées) · échec livraison {m(b.charges.fail)} · coût/lead {m(b.charges.lead)} · montage vidéo {m(b.charges.editor)} (par livrée). Charges ACTUELLES de référence : les résultats observés gardent les charges réelles historiques.</p>
+            {p.editor && <p>Montage vidéo de la cohorte mûre : <b>{m(p.editor.known)} DH réels</b> ({p.editor.knownCount} commandes avec montant enregistré) + <b>{m(p.editor.estimated)} DH estimés</b> ({p.editor.estimatedCount} commandes sans montant, tarif de référence) — l&apos;estimation n&apos;est pas une charge comptable vérifiée.</p>}
             <p>Réalisé (cohortes mûres) {p.realised == null ? "N/A" : `${m(p.realised)} DH`} · prévisionnel récent {p.forecastRecent == null ? "N/A" : `${m(p.forecastRecent)} DH`} · encaissé 30 j {m(p.cashIn)} DH · à encaisser {m(p.receivable)} DH.</p>
           </div>); })}
       </div>
@@ -193,14 +225,27 @@ export default async function ProfitControllerPage() {
             ["maxLossPerProduct", "Perte max / produit sur la période (DH)", c.maxLossPerProduct],
             ["controllerDays", "Période d'analyse (jours, 1–30)", c.controllerDays],
             ["maturityDays", "Maturité d'une cohorte (jours, 7–45)", c.maturityDays],
-            ["dailyBudgetCap", "Budget pub global max / jour (DH)", c.dailyBudgetCap],
+            ["dailyBudgetCap", "Plafond de dépense global / jour (DH) — ≠ budget rentable", c.dailyBudgetCap],
+            ["testWaveBudget", "Testing : budget initial max par vague (DH)", c.testWaveBudget],
+            ["maxTestProducts", "Testing : produits testés en même temps", c.maxTestProducts],
+            ["maxTestAccounts", "Testing : comptes de test", c.maxTestAccounts],
+            ["testCreativesPerWave", "Testing : créatifs par vague", c.testCreativesPerWave],
+            ["editorCostPerDelivered", "Montage vidéo par livrée — tarif actuel (DH)", c.editorCostPerDelivered],
+            ["simConfirmCost", "Référence : confirmation par confirmée (DH)", c.simConfirmCost],
+            ["simPackagingCost", "Référence : emballage par expédiée (DH)", c.simPackagingCost],
+            ["simDeliveryCost", "Référence : livraison par livrée (DH)", c.simDeliveryCost],
+            ["winnerMinClosed", "Winner financier : colis clôturés mini (cohortes mûres)", c.winnerMinClosed],
+            ["winnerScalableMinClosed", "Winner scalable : colis clôturés mini", c.winnerScalableMinClosed],
+            ["winnerScalableMinCohorts", "Winner scalable : cohortes hebdo mini (≥ 5 clôturés)", c.winnerScalableMinCohorts],
           ] as const).map(([k, label, v]) => (
             <label key={k} className="space-y-1"><span className="block text-xs text-muted-foreground">{label}</span>
               <input name={k} defaultValue={v} className="w-full rounded border px-2 py-1" /></label>
           ))}
+          <label className="col-span-full space-y-1"><span className="block text-xs text-muted-foreground">Charges fixes mensuelles (DH) — une ligne par charge : « libellé ; montant » (ex. Abonnement outils ; 1200)</span>
+            <textarea name="fixedCharges" rows={5} defaultValue={(c.fixedCharges ?? []).map((x) => `${x.label} ; ${x.monthly}`).join("\n")} className="w-full rounded border px-2 py-1 font-mono text-xs" /></label>
           <div className="col-span-full"><button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground">Enregistrer</button></div>
         </form>
-        <p className="mt-2 text-xs text-muted-foreground">CPL cible = break-even ÷ (1 + objectif %). VERT ≤ cible · ORANGE ≤ break-even · ROUGE &gt; break-even. « Données insuffisantes » tant que l&apos;échantillon est trop petit.</p>
+        <p className="mt-2 text-xs text-muted-foreground">CPL cible = break-even ÷ (1 + objectif %). VERT ≤ cible · ORANGE ≤ break-even · ROUGE &gt; break-even. Winner potentiel = CPL ≤ cible mais livraisons insuffisantes · financier = rentabilité réelle sur cohortes mûres · scalable = ROI réel ≥ objectif sur plusieurs cohortes et volume suffisant. « Données insuffisantes » tant que l&apos;échantillon est trop petit.</p>
       </details>
     </div>
   );

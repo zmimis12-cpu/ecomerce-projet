@@ -635,7 +635,10 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
   // ── Calcul e-commerce COD : break-even et 50/50 ─────────────────────────────
   // Profit total = TOUTES les livrées (payées + en attente de virement) − pub −
   // confirmation − éditeurs. (« Profit Net Final » = seulement l'argent déjà versé.)
-  const profit_total_livre = Math.round((true_final_profit + pending_profit) * 100) / 100;
+  // 08/12 : true_final_profit retranche DÉJÀ tout le call center de la période ; pending_profit le retranche encore commande par commande
+  // → on rajoute le call center des commandes en attente pour ne pas le compter deux fois.
+  const pendingCc = pendingRows.reduce((s, r) => s + (ccRes.perOrder.get(r.id) ?? 0), 0);
+  const profit_total_livre = Math.round((true_final_profit + pending_profit + pendingCc) * 100) / 100;
   const deliveredAll = activeRows.filter((r) => DELIVERED_STATUSES.has(r.status));
   const margeLivrees = deliveredAll.reduce((s, r) => s + orderMargin(r), 0) - total_call_center_cost - total_editor_cost;
   const EN_COURS = new Set(["new", "pending", "confirmed", "no_answer", "sent_to_delivery", "in_transit"]);

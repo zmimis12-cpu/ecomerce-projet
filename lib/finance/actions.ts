@@ -87,6 +87,17 @@ export async function saveControllerConfig(formData: FormData) {
     controllerDays: Math.max(1, Math.min(30, Math.round(n("controllerDays", cfg.controllerDays)))),
     maturityDays: Math.max(7, Math.min(45, Math.round(n("maturityDays", cfg.maturityDays)))),
     dailyBudgetCap: n("dailyBudgetCap", cfg.dailyBudgetCap),
+    editorCostPerDelivered: n("editorCostPerDelivered", cfg.editorCostPerDelivered),
+    simConfirmCost: n("simConfirmCost", cfg.simConfirmCost), simPackagingCost: n("simPackagingCost", cfg.simPackagingCost), simDeliveryCost: n("simDeliveryCost", cfg.simDeliveryCost),
+    testWaveBudget: n("testWaveBudget", cfg.testWaveBudget), maxTestProducts: Math.max(1, Math.round(n("maxTestProducts", cfg.maxTestProducts))),
+    maxTestAccounts: Math.max(1, Math.round(n("maxTestAccounts", cfg.maxTestAccounts))), testCreativesPerWave: Math.max(1, Math.round(n("testCreativesPerWave", cfg.testCreativesPerWave))),
+    winnerMinClosed: Math.round(n("winnerMinClosed", cfg.winnerMinClosed)), winnerScalableMinClosed: Math.round(n("winnerScalableMinClosed", cfg.winnerScalableMinClosed)),
+    winnerScalableMinCohorts: Math.max(1, Math.round(n("winnerScalableMinCohorts", cfg.winnerScalableMinCohorts))),
+    // Charges fixes mensuelles : une ligne « libellé ; montant » par charge
+    fixedCharges: String(formData.get("fixedCharges") ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+      const i = l.lastIndexOf(";"); const label = (i >= 0 ? l.slice(0, i) : l).trim(); const monthly = Number((i >= 0 ? l.slice(i + 1) : "0").replace(/[^\d.,-]/g, "").replace(",", ".")) || 0;
+      return { label: label.slice(0, 80), monthly: Math.max(0, monthly) };
+    }),
   };
   await supabaseAdmin.from("app_settings").upsert([
     { key: "finance_config", value: JSON.stringify(next), category: "finance", label: "Réglages moteur financier" },

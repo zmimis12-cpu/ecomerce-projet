@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   observedResult, breakEven, targets, budgetBreakEven, funnelRates, scenario,
-  forecastFunnel, minDeliveryRate, classify, targetsFromAdRoi, trafficLight, type ProductFinance, type Funnel,
+  forecastFunnel, minDeliveryRate, classify, targetsFromAdRoi, trafficLight, riskAllowance, currentLoss, targetBudget, breakEvenBudget, splitEditorCost, winnerStatus, dynamicBudget, type ProductFinance, type Funnel,
 } from "./engine";
 
 const pf: ProductFinance = {
@@ -132,4 +132,75 @@ test("feux : vert / orange / rouge / insuffisant / dépense sans commande", () =
   assert.equal(trafficLight(60, 2, 39.06, 52.08).light, "insuffisant");
   assert.equal(trafficLight(30, 0, 39.06, 52.08).light, "insuffisant");
   assert.equal(trafficLight(110, 0, 39.06, 52.08).light, "rouge");
+});
+
+// ── 08/12 : charges actuelles, montage, protection du capital, winner ───────
+const projecteur: ProductFinance = { pricePerDelivered: 549, supplierCost: 360, supplierTerms: "delivered", deliveredCost: 35, shipCost: 5, failCost: 0, confirmCost: 10, leadCost: 0, targetProfitPerDelivered: null, editorCost: 15 };
+const split: ProductFinance = { ...projecteur, pricePerDelivered: 650, supplierCost: 450 };
+
+test("seuils de référence : Projecteur 51,15 / 38,36 et SPLIT 64,53 / 48,40 (montage 15 inclus)", () => {
+  // Projecteur : cohortes mûres 249 reçues → 171 confirmées → 169 expédiées → 110 livrées
+  const bp = breakEven(projecteur, 171 / 249, 169 / 171, 110 / 169);
+  assert.ok(Math.abs(bp.cplBreakEven - 51.15) < 0.02, String(bp.cplBreakEven));
+  assert.ok(Math.abs(targetsFromAdRoi(bp, 171 / 249, 169 / 171, 33.33)!.cplTarget - 38.36) < 0.02);
+  // SPLIT : 86 → 60 → 60 → 43
+  const bs = breakEven(split, 60 / 86, 1, 43 / 60);
+  assert.ok(Math.abs(bs.cplBreakEven - 64.53) < 0.02, String(bs.cplBreakEven));
+  assert.ok(Math.abs(targetsFromAdRoi(bs, 60 / 86, 1, 33.33)!.cplTarget - 48.4) < 0.02);
+});
+
+test("montage vidéo : retranché du break-even et du résultat observé, ignoré si non défini", () => {
+  const sans = breakEven({ ...projecteur, editorCost: 0 }, 0.7, 1, 0.5).cplBreakEven;
+  const avec = breakEven(projecteur, 0.7, 1, 0.5).cplBreakEven;
+  assert.ok(Math.abs((sans - avec) - 0.7 * 0.5 * 15) < 0.02);
+  const f2: Funnel = { leads: 10, confirmed: 7, shipped: 7, delivered: 4, paid: 0, failed: 3, inTransit: 0, toShip: 0, pendingLeads: 0 };
+  assert.equal(observedResult(projecteur, f2, 0).editor, 60);
+  assert.equal(observedResult({ ...projecteur, editorCost: undefined }, f2, 0).editor, 0);
+});
+
+test("montage : charges réelles connues séparées des estimées (0 enregistré = réel)", () => {
+  const sp = splitEditorCost([5, 5, null, null, 0, 8], 15);
+  assert.deepEqual(sp, { known: 18, knownCount: 4, estimated: 30, estimatedCount: 2, total: 48 });
+});
+
+test("risque supplémentaire autorisé : signes explicites", () => {
+  assert.equal(riskAllowance(200, -150), 50);   // prévisionnel −150, plafond 200 → 50 (pas 350)
+  assert.equal(riskAllowance(200, -250), 0);    // plafond dépassé → jamais négatif
+  assert.equal(riskAllowance(200, 0), 200);
+  assert.equal(riskAllowance(200, 120), 200);   // un bénéfice n'augmente pas le plafond de perte
+  assert.equal(currentLoss(-150), 150);
+  assert.equal(currentLoss(80), 0);
+});
+
+test("budget cible ≠ plafond : commandes × CPL cible / break-even", () => {
+  assert.equal(targetBudget(10, 38.36), 383.6);
+  assert.equal(targetBudget(10, null), null);
+  assert.equal(breakEvenBudget(10, 51.15), 511.5);
+  assert.equal(breakEvenBudget(10, -5), 0);
+  assert.equal(dynamicBudget(0, 38.36), 0);
+  assert.equal(dynamicBudget(12, 38.36), 460.32);
+});
+
+test("winner : potentiel / financier / scalable — un CPL faible ne suffit pas", () => {
+  const cfgW = { minLeads: 20, minClosedFinancial: 30, minClosedScalable: 60, minCohortsScalable: 2, objectivePct: 33.33 };
+  // CPL 30 ≤ cible 38, mais seulement 8 colis clôturés → potentiel
+  assert.equal(winnerStatus({ spend: 900, leads: 30, cplTarget: 38.36, matureClosed: 8, realResult: null, cohorts: 0 }, cfgW), "potentiel");
+  // CPL bas mais résultat réel négatif sur assez de colis → aucun (jamais winner sur le CPL)
+  assert.equal(winnerStatus({ spend: 900, leads: 30, cplTarget: 38.36, matureClosed: 40, realResult: -300, cohorts: 2 }, cfgW), "aucun");
+  // résultat réel > 0 mais ROI < 33,33 % → financier
+  assert.equal(winnerStatus({ spend: 1000, leads: 30, cplTarget: 38.36, matureClosed: 40, realResult: 200, cohorts: 1 }, cfgW), "financier");
+  // ROI ≥ 33,33 %, volume ≥ 60, 2 cohortes → scalable
+  assert.equal(winnerStatus({ spend: 1000, leads: 80, cplTarget: 38.36, matureClosed: 70, realResult: 500, cohorts: 2 }, cfgW), "scalable");
+  // ROI correct mais une seule cohorte → pas scalable
+  assert.equal(winnerStatus({ spend: 1000, leads: 80, cplTarget: 38.36, matureClosed: 70, realResult: 500, cohorts: 1 }, cfgW), "financier");
+  // trop peu de commandes → aucun
+  assert.equal(winnerStatus({ spend: 100, leads: 5, cplTarget: 38.36, matureClosed: 0, realResult: null, cohorts: 0 }, cfgW), "aucun");
+});
+
+test("objectif 500 DH pour 1 500 DH de pub = 33,33 %", () => {
+  const be = breakEven(projecteur, 171 / 249, 169 / 171, 110 / 169);
+  const tg = targetsFromAdRoi(be, 171 / 249, 169 / 171, (500 / 1500) * 100)!;
+  const orders = 1500 / tg.cplTarget;
+  // à la cible, la marge avant pub couvre pub + 33,33 % de bénéfice
+  assert.ok(Math.abs(orders * be.cplBreakEven - 2000) < 5);
 });

@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
   result.metaLeadForms = await safe(async () => { const { syncMetaLeadForms } = await import("@/lib/meta/leadgen-sync"); return syncMetaLeadForms(); });
   // Réponse auto aux commentaires FB/Instagram des posts en pub (off par défaut)
   result.commentAutoReply = await safe(async () => { const { runCommentAutoReply } = await import("@/lib/meta/comment-autoreply"); return runCommentAutoReply(); });
+  // Garde globale 9 comptes (lecture seule, alertes uniquement)
+  result.globalGuard = await safe(async () => { const { runGlobalGuard } = await import("@/lib/finance/guard"); const g = await runGlobalGuard(); return { ok: true, alerts: g.alerts.length, accounts: `${g.accountsRead}/${g.accountsTotal}` }; });
   // Gains éditeurs figés dès qu'une commande vidéo est livrée
   result.editorEarnings = await safe(() => snapshotEditorEarnings());
   // Livraisons → Meta (Purchase) + audience "Acheteurs livrés"

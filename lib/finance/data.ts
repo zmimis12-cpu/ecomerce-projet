@@ -10,7 +10,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   type Funnel, type ProductFinance, funnelRates, observedResult, breakEven, targets, budgetBreakEven,
-  minDeliveryRate, forecastFunnel, classify, STATUS_LABEL, DEFAULT_CLASSIFY, r2, type ClassifyConfig,
+  minDeliveryRate, forecastFunnel, classify, splitEditorCost, STATUS_LABEL, DEFAULT_CLASSIFY, r2, type ClassifyConfig,
 } from "./engine";
 import type { CostSnapshot } from "./snapshot";
 
@@ -25,7 +25,7 @@ type O = {
   id: string; order_number: string; created_at: string; status: string; is_paid: boolean; paid_at: string | null;
   confirmed_at: string | null; delivered_at: string | null; total_amount_mad: number | null; actual_cod_collected_mad: number | null;
   actual_delivery_cost: number | null; expected_delivery_cost: number | null; assigned_to: string | null; is_exchange: boolean | null;
-  fulfillment_type: string | null; metadata: Record<string, unknown> | null; cost_snapshot: CostSnapshot | null; customer_name: string | null;
+  fulfillment_type: string | null; metadata: Record<string, unknown> | null; cost_snapshot: CostSnapshot | null; customer_name: string | null; editor_earning_mad?: number | null;
 };
 type Prod = { id: string; name: string; sku: string | null; sale_price_mad: number; purchase_price_mad: number | null; packaging_cost_mad: number | null;
   shipping_cost_mad: number | null; supplier_terms: string | null; fail_cost_mad: number | null; lead_cost_mad: number | null; target_profit_per_delivered_mad: number | null };
@@ -35,6 +35,16 @@ export interface FinanceConfig extends ClassifyConfig {
   /** Profit Controller : objectif bénéfice net ÷ pub (%), plafonds de protection (DH), fenêtre d'analyse (jours) */
   adProfitTargetPct: number; testBudgetPerProduct: number; testBudgetPerCreative: number;
   maxLossPerDay: number; maxLossPerProduct: number; controllerDays: number; maturityDays: number; dailyBudgetCap: number;
+  /** Montage vidéo : tarif actuel par livrée (sert d'ESTIMATION quand aucun gain n'est enregistré sur la commande) */
+  editorCostPerDelivered: number;
+  /** Valeurs de référence des NOUVELLES simulations / seuils (n'écrasent jamais les charges réelles historiques) */
+  simConfirmCost: number; simPackagingCost: number; simDeliveryCost: number;
+  /** Charges fixes mensuelles (DH) : libellé + montant, éditables dans le Profit Controller */
+  fixedCharges: { label: string; monthly: number }[];
+  /** Méthode de testing */
+  testWaveBudget: number; maxTestProducts: number; maxTestAccounts: number; testCreativesPerWave: number;
+  /** Statuts winner */
+  winnerMinClosed: number; winnerScalableMinClosed: number; winnerScalableMinCohorts: number;
 }
 
 export async function getFinanceConfig(): Promise<FinanceConfig> {
@@ -42,7 +52,10 @@ export async function getFinanceConfig(): Promise<FinanceConfig> {
   let v: Partial<FinanceConfig> = {};
   try { const raw = (data as { value?: unknown } | null)?.value; v = (typeof raw === "string" ? JSON.parse(raw) : raw) ?? {}; } catch { v = {}; }
   return { ...DEFAULT_CLASSIFY, confirmCostDefault: 6, confirmCostByAgent: {}, targetProfitDefault: null,
-    adProfitTargetPct: 33.33, testBudgetPerProduct: 300, testBudgetPerCreative: 100, maxLossPerDay: 200, maxLossPerProduct: 400, controllerDays: 7, maturityDays: 14, dailyBudgetCap: 1960, ...v } as FinanceConfig;
+    adProfitTargetPct: 33.33, testBudgetPerProduct: 300, testBudgetPerCreative: 100, maxLossPerDay: 200, maxLossPerProduct: 400, controllerDays: 7, maturityDays: 14, dailyBudgetCap: 1960,
+    editorCostPerDelivered: 15, simConfirmCost: 10, simPackagingCost: 5, simDeliveryCost: 35, fixedCharges: [],
+    testWaveBudget: 300, maxTestProducts: 1, maxTestAccounts: 1, testCreativesPerWave: 4,
+    winnerMinClosed: 30, winnerScalableMinClosed: 60, winnerScalableMinCohorts: 2, ...v } as FinanceConfig;
 }
 
 export async function all<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -66,7 +79,7 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
   const { from, to, mode } = opts;
   const cfg = await getFinanceConfig();
   const [orders, items, prods, hist, detail, otherSpend] = await Promise.all([
-    all<O>((a, b) => supabaseAdmin.from("orders").select("id, order_number, created_at, status, is_paid, paid_at, confirmed_at, delivered_at, total_amount_mad, actual_cod_collected_mad, actual_delivery_cost, expected_delivery_cost, assigned_to, is_exchange, fulfillment_type, metadata, cost_snapshot, customer_name").order("created_at").range(a, b)),
+    all<O>((a, b) => supabaseAdmin.from("orders").select("id, order_number, created_at, status, is_paid, paid_at, confirmed_at, delivered_at, total_amount_mad, actual_cod_collected_mad, actual_delivery_cost, expected_delivery_cost, assigned_to, is_exchange, fulfillment_type, metadata, cost_snapshot, customer_name, editor_earning_mad").order("created_at").range(a, b)),
     all<{ order_id: string; product_id: string | null; quantity: number | null }>((a, b) => supabaseAdmin.from("order_items").select("order_id, product_id, quantity").order("id").range(a, b)),
     supabaseAdmin.from("products").select("id, name, sku, sale_price_mad, purchase_price_mad, packaging_cost_mad, shipping_cost_mad, supplier_terms, fail_cost_mad, lead_cost_mad, target_profit_per_delivered_mad").then((r) => (r.data ?? []) as unknown as Prod[]),
     all<{ order_id: string; to_status: string; created_at: string }>((a, b) => supabaseAdmin.from("order_status_history").select("order_id, to_status, created_at").in("to_status", ["confirmed", "sent_to_delivery", "in_transit", "returned", "refused_delivery"]).order("id").range(a, b)),
@@ -175,6 +188,8 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
     const packTot = shippedSet.reduce((s, o) => s + packCost(o, p.id), 0);
     const confTot = confSet.reduce((s, o) => s + confirmCost(o) * share(o, p.id), 0);
     const ads = spendBy.get(p.id) ?? 0;
+    // Montage vidéo : réel connu (montant enregistré) vs estimé (aucun montant → tarif de référence), au prorata des pièces
+    const edSplit = splitEditorCost(delivered.map((o) => (o.editor_earning_mad == null ? null : Number(o.editor_earning_mad) * share(o, p.id))), cfg.editorCostPerDelivered * 1);
     const missingCosts = p.purchase_price_mad == null;
 
     // Fiche équivalente (moyennes réelles = totaux ÷ nombres → le moteur reproduit les totaux)
@@ -189,6 +204,7 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
       confirmCost: confSet.length ? confTot / confSet.length : cfg.confirmCostDefault,
       leadCost: Number(p.lead_cost_mad ?? 0),
       targetProfitPerDelivered: p.target_profit_per_delivered_mad ?? cfg.targetProfitDefault,
+      editorCost: delivered.length ? edSplit.total / delivered.length : cfg.editorCostPerDelivered,
     };
     const fObs: Funnel = mode === "tresorerie" ? { ...f, delivered: delivered.length } : f;
     const obs = observedResult(pf, fObs, ads, revenue);
@@ -209,6 +225,7 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
       receivable: r2(set.filter((o) => DELIVERED.has(o.status) && !o.is_paid).reduce((s, o) => s + Number(o.total_amount_mad ?? 0) * share(o, p.id) - deliveryFee(o) * share(o, p.id), 0)),
       potentialRevenue: r2(set.filter((o) => !["cancelled", "refused", "returned", "refused_delivery"].includes(o.status)).reduce((s, o) => s + Number(o.total_amount_mad ?? 0) * share(o, p.id), 0)),
       pf: { ...pf, pricePerDelivered: r2(pf.pricePerDelivered ?? 0), supplierCost: pf.supplierCost == null ? null : r2(pf.supplierCost), deliveredCost: r2(pf.deliveredCost), shipCost: r2(pf.shipCost), confirmCost: r2(pf.confirmCost) },
+      editor: edSplit,
       missingCosts, status, statusLabel: STATUS_LABEL[status],
     };
   }).filter((r) => r.funnel.leads > 0 || r.ads > 0 || r.funnel.delivered > 0);

@@ -31,6 +31,8 @@ export interface ProductFinance {
   leadCost: number;
   /** Objectif de bénéfice par livrée (null = pas défini) */
   targetProfitPerDelivered: number | null;
+  /** ED : montage vidéo par commande livrée (tarif éditeur). Absent = 0. */
+  editorCost?: number;
 }
 
 /** Funnel d'une cohorte (commandes uniques, étapes réellement franchies). */
@@ -92,11 +94,12 @@ export function observedResult(pf: ProductFinance, f: Funnel, adSpend: number, r
   const delivery = pf.deliveredCost * f.delivered;
   const returns = pf.failCost * f.failed;
   const leadCosts = pf.leadCost * f.leads;
-  const nonAd = supplier + confirmation + shipping + delivery + returns + leadCosts;
+  const editor = (pf.editorCost ?? 0) * f.delivered;
+  const nonAd = supplier + confirmation + shipping + delivery + returns + leadCosts + editor;
   const result = revenue - nonAd - adSpend;
   return {
     revenue: r2(revenue), supplier: r2(supplier), confirmation: r2(confirmation), shipping: r2(shipping),
-    delivery: r2(delivery), returns: r2(returns), leadCosts: r2(leadCosts),
+    delivery: r2(delivery), returns: r2(returns), leadCosts: r2(leadCosts), editor: r2(editor),
     nonAdCosts: r2(nonAd), totalCosts: r2(nonAd + adSpend), adSpend: r2(adSpend),
     marginBeforeAds: r2(revenue - nonAd),
     result: r2(result),
@@ -119,8 +122,8 @@ export function breakEven(pf: ProductFinance, c: number, s: number, d: number) {
   const sup = supplierSplit(pf);
   const P = pf.pricePerDelivered ?? 0;
   const q = c * s * d;
-  // M = q(P − C − CL) − c·CC − c·s·CE − c·s·(1−d)·CR − CF
-  const M = q * (P - sup.perDelivered - pf.deliveredCost)
+  // M = q(P − C − CL − ED) − c·CC − c·s·CE − c·s·(1−d)·CR − CF
+  const M = q * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0))
     - c * pf.confirmCost
     - c * s * (pf.shipCost + sup.perShipped)
     - c * s * (1 - d) * pf.failCost
@@ -190,7 +193,7 @@ export function budgetBreakEven(pf: ProductFinance, leads: number, c: number, s:
 export function minDeliveryRate(pf: ProductFinance, c: number, s: number, cpl: number): Rate {
   const sup = supplierSplit(pf);
   const P = pf.pricePerDelivered ?? 0;
-  const k = c * s * (P - sup.perDelivered - pf.deliveredCost + pf.failCost);
+  const k = c * s * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0) + pf.failCost);
   if (k <= 0) return null;
   const need = cpl + c * pf.confirmCost + c * s * (pf.shipCost + sup.perShipped) + c * s * pf.failCost + pf.leadCost;
   const d = need / k;
@@ -205,7 +208,7 @@ export function scenario(pf: ProductFinance, leads: number, c: number, s: number
   const confirmed = leads * c, shipped = confirmed * s, delivered = shipped * d, failed = shipped - delivered;
   const revenue = delivered * P;
   const supplier = delivered * sup.perDelivered + shipped * sup.perShipped;
-  const logistics = confirmed * pf.confirmCost + shipped * pf.shipCost + delivered * pf.deliveredCost + leads * pf.leadCost;
+  const logistics = confirmed * pf.confirmCost + shipped * pf.shipCost + delivered * (pf.deliveredCost + (pf.editorCost ?? 0)) + leads * pf.leadCost;
   const returns = failed * pf.failCost;
   const result = revenue - supplier - logistics - returns - adSpend;
   const be = breakEven(pf, c, s, d);
@@ -274,4 +277,64 @@ export function classify(
   const t = pf.targetProfitPerDelivered;
   if (t == null || v < t) return "rentable_sous_objectif";
   return rt.closed >= cfg.scaleMinClosed ? "candidat_scaling" : "objectif_atteint";
+}
+
+
+// ── 7. Protection du capital, budgets cibles et statuts « winner » (08/12) ───
+
+/**
+ * Risque supplémentaire autorisé aujourd'hui = plafond de perte − perte DÉJÀ prévue.
+ * Résultat net prévisionnel du jour −150 et plafond 200 → 50 (et jamais 350). Net ≥ 0 → plafond entier. Jamais négatif.
+ */
+export function riskAllowance(maxLossPerDay: number, netForecastToday: number): number {
+  return Math.max(0, r2(maxLossPerDay + Math.min(0, netForecastToday)));
+}
+
+/** Perte déjà prévue (positive) à partir d'un résultat net (négatif = perte). */
+export const currentLoss = (net: number) => Math.max(0, r2(-net));
+
+/** Budget pub compatible avec l'objectif : commandes × CPL cible (cible = break-even ÷ (1 + objectif)). */
+export const targetBudget = (leads: number, cplTarget: number | null) => (cplTarget == null ? null : r2(leads * Math.max(0, cplTarget)));
+/** Budget break-even : commandes × CPL break-even (0 bénéfice, 0 perte). */
+export const breakEvenBudget = (leads: number, cplBreakEven: number) => r2(leads * Math.max(0, cplBreakEven));
+
+/**
+ * Coût de montage vidéo d'un lot de commandes livrées : charges RÉELLES connues (montant enregistré, y compris 0)
+ * séparées des charges ESTIMÉES (aucun montant enregistré → tarif de référence). Aucune réécriture des données.
+ */
+export function splitEditorCost(earnings: (number | null | undefined)[], tariff: number) {
+  let known = 0, knownCount = 0, estimated = 0, estimatedCount = 0;
+  for (const e of earnings) {
+    if (e == null) { estimated += tariff; estimatedCount++; } else { known += Number(e); knownCount++; }
+  }
+  return { known: r2(known), knownCount, estimated: r2(estimated), estimatedCount, total: r2(known + estimated) };
+}
+
+export type WinnerStatus = "aucun" | "potentiel" | "financier" | "scalable";
+export interface WinnerCfg { minLeads: number; minClosedFinancial: number; minClosedScalable: number; minCohortsScalable: number; objectivePct: number }
+/**
+ * Un CPL faible ne suffit jamais.
+ *  - potentiel  : CPL ≤ target CPA, mais colis clôturés insuffisants pour juger la livraison ;
+ *  - financier  : assez de colis clôturés (cohortes mûres) ET résultat réel après livraison > 0 ;
+ *  - scalable   : financier + ROI réel ≥ objectif (33,33 %) + plusieurs cohortes + volume suffisant.
+ * `realResult` = résultat réel des commandes mûres (charges actuelles) − pub de la même période.
+ */
+export function winnerStatus(x: { spend: number; leads: number; cplTarget: number | null; matureClosed: number; realResult: number | null; cohorts: number; matureSpend?: number }, cfg: WinnerCfg): WinnerStatus {
+  if (x.leads < cfg.minLeads || x.cplTarget == null) return "aucun";
+  const cpl = x.spend / x.leads;
+  const acquisitionOk = cpl <= x.cplTarget;
+  const financial = x.matureClosed >= cfg.minClosedFinancial && x.realResult != null && x.realResult > 0;
+  if (financial) {
+    const ms = x.matureSpend ?? x.spend;
+    const roi = ms > 0 ? (x.realResult! / ms) * 100 : 0;
+    if (roi >= cfg.objectivePct && x.matureClosed >= cfg.minClosedScalable && x.cohorts >= cfg.minCohortsScalable) return "scalable";
+    return "financier";
+  }
+  if (acquisitionOk && x.matureClosed < cfg.minClosedFinancial) return "potentiel";
+  return "aucun";
+}
+
+/** Budget pub quotidien MAX compatible avec l'objectif, recalculé selon commandes obtenues et qualité (q) : commandes × CPL cible. */
+export function dynamicBudget(ordersToday: number, cplTarget: number | null) {
+  return cplTarget == null ? null : r2(Math.max(0, ordersToday) * cplTarget);
 }
