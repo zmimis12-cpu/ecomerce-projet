@@ -43,7 +43,8 @@ export interface DashboardSummary {
   real_profit_net_ads:    number;  // real_profit - total_ads_spend
   total_call_center_cost: number;  // commissions agents sur commandes payées de la période
   total_other_expenses:   number;  // domaine, abonnements, etc. (table expenses)
-  true_final_profit:      number;  // marge avant pub - pub réelle - call center = LE vrai profit
+  true_final_profit:      number;  // TOUTES les livrées (payées + en attente de virement) − pub réelle − call center − éditeurs
+  profit_encaisse?:       number;  // ancien calcul : seulement les commandes déjà payées
   real_profit_before_ads: number;  // profit des commandes payées AVANT pub et confirmation
   pending_profit:         number;  // marge des commandes livrées non payées + en transit (pas encore encaissée)
   pending_orders_count:   number;
@@ -662,7 +663,10 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
     total_cogs, total_delivery_cost, total_return_losses, pending_collection, net_a_recevoir, net_a_recevoir_by_carrier,
     net_collected, total_ads_spend, real_profit_net_ads, ads_spent_info, ads_charged_meta, ads_charged_error,
     self_delivery_count, self_delivery_revenue, digylog_count, speedaf_count,
-    total_call_center_cost, total_other_expenses, true_final_profit,
+    total_call_center_cost, total_other_expenses,
+    // 10/12 (Zack) : le profit final compte TOUTES les livrées directement (sans attendre le virement Digylog).
+    true_final_profit: profit_total_livre,
+    profit_encaisse: true_final_profit, // ancien calcul : seulement les commandes déjà payées
     real_profit_before_ads, pending_profit, pending_orders_count, total_editor_cost,
     transit_margin, transit_count,
     confirmation_rate, cancellation_rate, shipping_rate, delivery_rate, return_rate,
