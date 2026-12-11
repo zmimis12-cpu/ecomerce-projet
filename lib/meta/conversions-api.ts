@@ -70,18 +70,43 @@ export async function sendMetaPurchaseEvent(input: PurchaseEventInput): Promise<
     }],
   };
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const ev = input.eventName ?? "Purchase";
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    const err = `réseau : ${e instanceof Error ? e.message : String(e)}`;
+    await logCapiError({ pixelId: input.pixelId, event: ev, eventId: input.eventId, error: err });
+    return { ok: false, error: err };
+  }
 
   if (!res.ok) {
     const json = await res.json().catch(() => ({}));
     const msg = (json as { error?: { message?: string } })?.error?.message ?? res.statusText;
+    await logCapiError({ pixelId: input.pixelId, event: ev, eventId: input.eventId, error: `${res.status}: ${msg}` });
     return { ok: false, error: `Meta Conversions API ${res.status}: ${msg}` };
   }
   return { ok: true };
+}
+
+/** Garde les 50 dernières erreurs d'envoi (visibles dans Profit Controller → Santé pixel). Ne jette jamais. */
+async function logCapiError(e: { pixelId: string; event: string; eventId: string; error: string }) {
+  try {
+    const { supabaseAdmin } = await import("@/lib/supabase/admin");
+    const { data } = await supabaseAdmin.from("app_settings").select("value").eq("key", "capi_errors").maybeSingle();
+    const raw = (data as { value?: unknown } | null)?.value;
+    const cur = (typeof raw === "string" ? JSON.parse(raw) : raw) as unknown[] | undefined;
+    const list = Array.isArray(cur) ? cur : [];
+    list.unshift({ at: new Date().toISOString(), ...e, error: e.error.slice(0, 200) });
+    await supabaseAdmin.from("app_settings").upsert(
+      { key: "capi_errors", value: JSON.stringify(list.slice(0, 50)), category: "ads", label: "Erreurs Conversions API Meta (50 dernières)" } as never,
+      { onConflict: "key" },
+    );
+  } catch { /* le log ne doit jamais bloquer */ }
 }
 
 export { sha256 as sha256Meta, normalizeForMeta };

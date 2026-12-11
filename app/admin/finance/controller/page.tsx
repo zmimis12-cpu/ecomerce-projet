@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth/session";
 import { getProfitController, type CtrlLine } from "@/lib/finance/controller";
 import { saveControllerConfig } from "@/lib/finance/actions";
 import { getGuardState, getGuardLog } from "@/lib/finance/guard";
+import { getPixelHealth } from "@/lib/meta/pixel-health";
 
 export const metadata: Metadata = { title: "Profit Controller" };
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ function Lines({ rows, title }: { rows: CtrlLine[]; title: string }) {
 
 export default async function ProfitControllerPage() {
   await requireRole(["super_admin", "admin", "manager", "finance"]);
-  const [d, gs, glog] = await Promise.all([getProfitController(), getGuardState(), getGuardLog()]);
+  const [d, gs, glog, ph] = await Promise.all([getProfitController(), getGuardState(), getGuardLog(), getPixelHealth().catch(() => null)]);
   const incomplete = !gs || gs.incomplete || (Date.now() - new Date(gs.at).getTime() > 40 * 60_000); // pas de lecture récente = incomplet
   const c = d.cfg;
   return (
@@ -76,6 +77,28 @@ export default async function ProfitControllerPage() {
         </p>
       </div>
 
+
+      {ph && (
+        <div className={`rounded-xl border p-4 ${ph.warnings.length ? "bg-amber-50" : "bg-green-50"}`}>
+          <p className="text-sm font-semibold">{ph.warnings.length ? "⚠️" : "✅"} Santé pixel Meta (24 h) — {ph.orders24h} commandes réelles</p>
+          <div className="mt-2 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+            {ph.pixels.map((p) => (
+              <div key={p.pixelId} className="rounded border bg-white/60 p-2">
+                <p className="font-semibold">{p.name ?? "Pixel"} <span className="font-mono text-muted-foreground">{p.pixelId}</span></p>
+                {p.error ? <p className="text-red-600">{p.error}</p> : (
+                  <p>Lead {p.perEvent["Lead"] ?? 0} · Purchase {p.perEvent["Purchase"] ?? 0} · PageView {p.perEvent["PageView"] ?? 0} · OrderConfirmed {p.perEvent["OrderConfirmed"] ?? 0}
+                    <br />Navigateur {p.browser} · Serveur (Conversions API) {p.server}</p>
+                )}
+              </div>
+            ))}
+          </div>
+          {ph.warnings.map((w) => <p key={w} className="mt-1 text-xs text-amber-900">• {w}</p>)}
+          {ph.capiErrors.slice(0, 5).map((e) => (
+            <p key={e.at + e.eventId} className="mt-1 text-[11px] text-red-700">{e.at.slice(5, 16).replace("T", " ")} · {e.event} · {e.eventId} · {e.error}</p>
+          ))}
+          <p className="mt-2 text-[11px] text-muted-foreground">Lead/Purchase attendus ≈ 2 × commandes (navigateur + serveur, dédupliqués par event_id). Les erreurs d&apos;envoi serveur sont gardées dans app_settings <code>capi_errors</code>.</p>
+        </div>
+      )}
       {(() => {
         const g = d.global; const pct = (n: number) => `${Math.round(n)} DH`;
         const unm = g.metaTotal - g.metaAttributed;
