@@ -360,8 +360,16 @@ export async function applyDigylogStatusUpdate(params: {
     .maybeSingle();
 
   if (existing) {
-    console.log("DIGYLOG DUPLICATE EVENT IGNORED", { tracking, eventHash });
-    return;
+    // Digylog ne change pas « updatedAt » quand le statut livreur bouge (72/73/45…) :
+    // même hash qu'un ancien événement. Un événement tardif (3) pouvait donc faire
+    // redescendre la commande, et le rattrapage auto (45) était ignoré comme doublon.
+    // → doublon ignoré SEULEMENT si la commande est déjà à ce statut.
+    const { data: cur } = await supabaseAdmin
+      .from("orders").select("delivery_external_status_id").eq("delivery_tracking_number", tracking).maybeSingle();
+    if (!cur || (cur as { delivery_external_status_id: number | null }).delivery_external_status_id === idStatus) {
+      console.log("DIGYLOG DUPLICATE EVENT IGNORED", { tracking, eventHash });
+      return;
+    }
   }
 
   // ── Find order ─────────────────────────────────────────────────────────────
