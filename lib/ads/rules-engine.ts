@@ -94,14 +94,16 @@ function check(c: RuleCondition, m: Metrics) {
 async function ordersInWindow(range: { since: string; until: string }) {
   const { data: o } = await supabaseAdmin
     .from("orders")
-    .select("id, status, creative_id, is_duplicate")
+    .select("id, status, creative_id, is_duplicate, metadata")
     .gte("created_at", `${range.since}T00:00:00+01:00`)
     .lte("created_at", `${range.until}T23:59:59+01:00`)
     .limit(5000);
-  const orders = ((o ?? []) as { id: string; status: string; creative_id: string | null; is_duplicate: boolean }[])
+  const orders = ((o ?? []) as { id: string; status: string; creative_id: string | null; is_duplicate: boolean; metadata: Record<string, unknown> | null }[])
     .filter((r) => !r.is_duplicate);
   const byProduct = new Map<string, { orders: number; delivered: number }>();
   const byCreative = new Map<string, { orders: number; delivered: number }>();
+  /** Commandes rattachées EXACTEMENT à une pub (hz_ad = {{ad.id}} dans les url_tags). */
+  const byAd = new Map<string, { orders: number; delivered: number }>();
   const ids = orders.map((r) => r.id);
   const productOf = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 150) {
@@ -112,9 +114,12 @@ async function ordersInWindow(range: { since: string; until: string }) {
     const done = r.status === "delivered" || r.status === "paid";
     const pid = productOf.get(r.id);
     if (pid) { const a = byProduct.get(pid) ?? { orders: 0, delivered: 0 }; a.orders++; if (done) a.delivered++; byProduct.set(pid, a); }
-    if (r.creative_id) { const a = byCreative.get(r.creative_id) ?? { orders: 0, delivered: 0 }; a.orders++; if (done) a.delivered++; byCreative.set(r.creative_id, a); }
+    const hzAd = r.metadata && typeof r.metadata.hz_ad === "string" ? String(r.metadata.hz_ad) : "";
+    if (hzAd) { const a = byAd.get(hzAd) ?? { orders: 0, delivered: 0 }; a.orders++; if (done) a.delivered++; byAd.set(hzAd, a); }
+    // Anciennes commandes (sans hz_ad) : rattachées à la vidéo, comme avant
+    else if (r.creative_id) { const a = byCreative.get(r.creative_id) ?? { orders: 0, delivered: 0 }; a.orders++; if (done) a.delivered++; byCreative.set(r.creative_id, a); }
   }
-  return { byProduct, byCreative };
+  return { byProduct, byCreative, byAd };
 }
 
 async function campaignProductMap(campaigns: { id: string; name: string }[]) {
@@ -305,7 +310,10 @@ export async function runAdRules() {
           const pid = campProduct.get(String(x.campaign_id)) ?? null;
           if (rule.product_id && pid !== rule.product_id) continue;
           const cr = adCreative.get(adId);
-          const o = cr ? orders.byCreative.get(cr) ?? { orders: 0, delivered: 0 } : { orders: 0, delivered: 0 };
+          // Pub : commandes exactes (hz_ad) + anciennes commandes de sa vidéo sans hz_ad
+          const oa = orders.byAd.get(adId) ?? { orders: 0, delivered: 0 };
+          const oc = cr ? orders.byCreative.get(cr) ?? { orders: 0, delivered: 0 } : { orders: 0, delivered: 0 };
+          const o = { orders: oa.orders + oc.orders, delivered: oa.delivered + oc.delivered };
           const m = finish({
             spend: Number(x.spend ?? 0) * Number((x as { _tax?: number })._tax ?? 1) * rate, orders: o.orders, delivered: o.delivered,
             meta_results: leadsOf(x.actions), impressions: Number(x.impressions ?? 0), frequency: Number(x.frequency ?? 0),
