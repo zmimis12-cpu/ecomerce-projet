@@ -267,7 +267,17 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
     q = q.eq("delivery_store_id", filter.storeId);
   }
 
-  const { data, error: qError } = await q;
+  // 18/12 : Supabase plafonne chaque requête à 1000 lignes → on pagine (sinon les commandes au-delà de 1000 disparaissaient du dashboard)
+  q = q.order("id", { ascending: true });
+  const pageRows: unknown[] = [];
+  let qError: { message: string; details?: string; hint?: string } | null = null;
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data: part, error: pe } = await q.range(from, from + 999);
+    if (pe) { qError = pe; break; }
+    pageRows.push(...((part ?? []) as unknown[]));
+    if (!part || part.length < 1000) break;
+  }
+  const data = pageRows;
   if (qError) console.error("[getDashboardSummary] query error:", qError.message, qError.details, qError.hint);
   const rows = (data ?? []) as {
     id: string; status: string; is_paid: boolean;
@@ -885,7 +895,14 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
   if (filter) {
     ordPeriodQ = ordPeriodQ.gte("created_at", filter.from).lte("created_at", filter.to + "T23:59:59");
   }
-  const { data: periodOrders } = await ordPeriodQ;
+  // pagination (Supabase = 1000 lignes max par requête)
+  const periodOrders: unknown[] = [];
+  ordPeriodQ = ordPeriodQ.order("id", { ascending: true });
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data: part } = await ordPeriodQ.range(from, from + 999);
+    periodOrders.push(...((part ?? []) as unknown[]));
+    if (!part || part.length < 1000) break;
+  }
   const periodOrderIds = ((periodOrders ?? []) as { id: string }[]).map((o) => o.id);
   if (!periodOrderIds.length) return ps.map((p) => makeEmptyPerf(p, imageByProduct.get(p.id) ?? null, realAdSpendByProduct.get(p.id)));
 
