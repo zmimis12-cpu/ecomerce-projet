@@ -490,8 +490,15 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
   } catch (e) {
     ads_charged_error = e instanceof Error ? e.message : String(e);
   }
-  const total_ads_spend     = ads_charged_error && ads_charged_meta === 0
-    ? ads_spent_info // Meta illisible → on garde la dépense pour ne pas afficher 0
+  // 18/12 (demandé par Zack) : par défaut la pub = DÉPENSE Meta synchronisée (comme Ads Manager, même base
+  // que les calculs ChatGPT/export). Réglage app_settings « dashboard_ads_basis » = "charged" pour revenir
+  // aux prélèvements carte (taux marché + frais banque).
+  const { data: basisRow } = await supabaseAdmin.from("app_settings").select("value").eq("key", "dashboard_ads_basis").maybeSingle();
+  let adsBasis = (basisRow as { value?: unknown } | null)?.value;
+  while (typeof adsBasis === "string" && adsBasis.startsWith('"')) { try { adsBasis = JSON.parse(adsBasis); } catch { break; } }
+  const useCharged = adsBasis === "charged";
+  const total_ads_spend     = !useCharged || (ads_charged_error && ads_charged_meta === 0)
+    ? ads_spent_info // dépense synchronisée (ou Meta illisible → on garde la dépense pour ne pas afficher 0)
     : Math.round((ads_charged_meta + nonMetaSpend) * 100) / 100;
   const real_profit_net_ads = Math.round((real_profit - total_ads_spend) * 100) / 100;
 
