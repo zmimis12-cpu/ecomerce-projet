@@ -15,6 +15,7 @@ import { validateOrderInput, isHoneypotTriggered } from "@/lib/public/validation
 import { checkRateLimit, recordRequest, getClientIp, hashIp } from "@/lib/public/rate-limit";
 import { findAvailableAgent } from "@/lib/orders/auto-assign";
 import { getBumpConfig } from "@/lib/store/catalog";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -330,7 +331,7 @@ export async function POST(request: NextRequest) {
       discount_amount:   0,
       cogs_total:        cogs,
       estimated_profit:  estProfit,
-      total_amount_mad:  subtotal,
+      total_amount_mad:  codForCarrier(subtotal), // prix finissant par 9 → +1 DH (montant réellement encaissé)
       source:            "landing_page",
       landing_page_slug: pslug || p.slug,
       notes:             ([notesWithVariants.trim(), honeypotHit ? "⚠️ champ anti-robot rempli (à vérifier)" : "",
