@@ -96,7 +96,7 @@ export async function generateSelfDeliveryTicket(
     .select("product_name, quantity")
     .eq("order_id", orderId);
   const lineItems = (items ?? []) as { product_name: string; quantity: number }[];
-  const productLine = lineItems.map((it) => `${it.quantity}x_${it.product_name}`).join(", ");
+  const productLine = lineItems.map((it) => `${String(it.product_name ?? "").trim()} × ${it.quantity}`).join(" + ");
 
 
   const { PDFDocument, rgb, StandardFonts } = await import("pdf-lib");
@@ -316,9 +316,31 @@ export async function generateSelfDeliveryTicket(
 
   // ── Rangée 6: Produit(s) ─────────────────────────────────────────────────
   const row6Top = row5Top - row5H;
-  const row6H = 14;
+  // Produit(s) : une ligne (taille réduite si trop long), sinon 2 lignes max (le bas du ticket a la place).
+  const prodText = productLine || "-";
+  const maxW6 = W - 12;
+  let sz6 = 10;
+  while (sz6 > 7 && measureSmart(prodText, fontBold, sz6) > maxW6) sz6 -= 0.5;
+  let prodLines: string[] = [prodText];
+  if (measureSmart(prodText, fontBold, sz6) > maxW6) {
+    sz6 = 8;
+    prodLines = [];
+    let cur = "";
+    for (const word of prodText.split(" ")) {
+      const test = cur ? `${cur} ${word}` : word;
+      if (measureSmart(test, fontBold, sz6) > maxW6 && cur) { prodLines.push(cur); cur = word; }
+      else cur = test;
+    }
+    if (cur) prodLines.push(cur);
+    if (prodLines.length > 2) {
+      prodLines = [prodLines[0], prodLines.slice(1).join(" ")];
+      while (prodLines[1].length > 3 && measureSmart(prodLines[1] + "...", fontBold, sz6) > maxW6) prodLines[1] = prodLines[1].slice(0, -1);
+      prodLines[1] += "...";
+    }
+  }
+  const row6H = prodLines.length > 1 ? 28 : 18;
   hLine(row6Top - row6H);
-  textCenterArabic(productLine || "-", SZ / 2, row6Top - 10, { size: 8 });
+  prodLines.forEach((ln, i) => textCenterArabic(ln, SZ / 2, row6Top - (prodLines.length > 1 ? 11 : 13) - i * 11, { bold: true, size: sz6 }));
 
   // ── Rangée 7: Note (fond gris) ────────────────────────────────────────────
   const row7Top = row6Top - row6H;
