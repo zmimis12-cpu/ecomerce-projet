@@ -103,14 +103,22 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
   const P = new Map(prods.map((p) => [p.id, p]));
 
   // ── coûts réels d'une commande (snapshot figé, sinon fiche actuelle) ──
+  // Le snapshot n'est valable que si ses quantités = celles de la commande (qty modifiée après coup : 1 → 3 pièces) ;
+  // sinon on retombe sur la fiche produit × quantité réelle.
+  const snapFor = (o: O, pid: string) => {
+    const snap = o.cost_snapshot?.items?.filter((i) => i.product_id === pid);
+    if (!snap?.length) return snap;
+    const real = prodOf.get(o.id)?.filter((x) => x.product_id === pid).reduce((s, x) => s + x.qty, 0) ?? 1;
+    return snap.reduce((s, i) => s + i.qty, 0) === real ? snap : undefined;
+  };
   const supplierCost = (o: O, pid: string) => {
     if (o.is_exchange) return 0; // échange = l'ancien produit revient en stock
-    const snap = o.cost_snapshot?.items?.filter((i) => i.product_id === pid);
+    const snap = snapFor(o, pid);
     if (snap?.length) return snap.reduce((s, i) => s + (i.unit_purchase ?? 0) * i.qty, 0);
     const p = P.get(pid); return (p?.purchase_price_mad ?? 0) * (prodOf.get(o.id)?.find((x) => x.product_id === pid)?.qty ?? 1);
   };
   const packCost = (o: O, pid: string) => {
-    const snap = o.cost_snapshot?.items?.filter((i) => i.product_id === pid);
+    const snap = snapFor(o, pid);
     if (snap?.length) return snap.reduce((s, i) => s + i.unit_packaging * i.qty, 0);
     return Number(P.get(pid)?.packaging_cost_mad ?? 0) * (prodOf.get(o.id)?.find((x) => x.product_id === pid)?.qty ?? 1);
   };
