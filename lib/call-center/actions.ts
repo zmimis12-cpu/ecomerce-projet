@@ -101,7 +101,16 @@ export async function logCall(data: {
     const next = nextCallbackAt(attempts, rules);
     updatePayload.callback_scheduled_at = next ? next.toISOString() : null;
     updatePayload.callback_reason = next ? `Auto · rappel ${attempts + 1}/${rules.maxAttempts}` : `${attempts} tentatives sans réponse`;
-  } else if (data.result !== "callback_requested") {
+  } else if (data.result === "callback_requested") {
+    // « Le client demande à être rappelé » sans heure choisie : sans rappel programmé la commande
+    // restait « pas de réponse » pour toujours (jamais remise en Nouvelle). Rappel par défaut = 1er délai des règles.
+    const { normalizeCallbackRules, nextCallbackAt } = await import("@/lib/call-center/callback-rules");
+    const { data: rr } = await supabaseAdmin.from("app_settings").select("value").eq("key", "cc_callback_rules").maybeSingle();
+    const rules = normalizeCallbackRules((rr as { value?: unknown } | null)?.value);
+    const next = nextCallbackAt(1, { ...rules, maxAttempts: Math.max(rules.maxAttempts, 2) });
+    updatePayload.callback_scheduled_at = next ? next.toISOString() : null;
+    updatePayload.callback_reason = "Rappel demandé par le client";
+  } else {
     updatePayload.callback_scheduled_at = null; // traitée : plus de rappel
   }
 
