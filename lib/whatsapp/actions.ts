@@ -217,7 +217,8 @@ export async function saveWhatsAppSettings(data: {
   const existing = await getSettings();
   const payload = {
     provider: "meta_cloud",
-    access_token: data.access_token.trim(),
+    // jeton masqué (••••) ou vide = on garde l'existant ; jamais écrasé par la valeur masquée
+    access_token: (!data.access_token.trim() || data.access_token.startsWith("••••")) && existing ? existing.access_token : data.access_token.trim(),
     phone_number_id: data.phone_number_id.trim(),
     is_active: data.is_active,
     message_template: data.message_template,

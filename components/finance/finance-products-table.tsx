@@ -116,7 +116,8 @@ export function FinanceProductsTable({ rows, mode }: { rows: Row[]; mode: string
                         <Line k="CA réalisé (livrées)" v={m(o.revenue)} f="Somme des montants des commandes livrées (payées ou non)" />
                         <Line k="Créances transporteur" v={m(r.receivable)} f="Livrées pas encore payées − frais de livraison" />
                         <Line k="Fournisseur" v={m(o.supplier)} f="Prix d'achat figé × pièces des livrées (fournisseur payé à la livraison)" />
-                        <Line k="Confirmation" v={m(o.confirmation)} f="Confirmées × coût de l'agent (Hajar 10, autres 6)" />
+                        <Line k="Confirmation" v={m(o.confirmation)} f="Confirmées × coût de l'agent ; 0 DH si confirmée par WhatsApp auto (1 seul coût par commande)" />
+                        <Line k="Frais WhatsApp" v={m(o.waFees)} f="Messages Utility facturables envoyés × tarif (≈ 0,23 DH), même si le client ne confirme pas" />
                         <Line k="Emballage (expédiés)" v={m(o.shipping)} />
                         <Line k="Livraison (livrées)" v={m(o.delivery)} />
                         <Line k="Retours / échecs" v={m(o.returns)} />

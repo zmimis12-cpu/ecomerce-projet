@@ -7,6 +7,7 @@
  *  - tresorerie   : argent encaissé (virements transporteur) et dépensé (pub, fournisseur, confirmation).
  * Dates en heure du Maroc (UTC+1). La dépense Meta suit le jour du fuseau de chaque compte.
  */
+import { orderConfirmCost, whatsappFee } from "@/lib/finance/confirm-cost";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   type Funnel, type ProductFinance, funnelRates, observedResult, breakEven, targets, budgetBreakEven,
@@ -31,6 +32,8 @@ type Prod = { id: string; name: string; sku: string | null; sale_price_mad: numb
   shipping_cost_mad: number | null; supplier_terms: string | null; fail_cost_mad: number | null; lead_cost_mad: number | null; target_profit_per_delivered_mad: number | null };
 
 export interface FinanceConfig extends ClassifyConfig {
+  /** Tarif d'un message WhatsApp Utility facturable (DH) */
+  waFeeMad: number;
   confirmCostDefault: number; confirmCostByAgent: Record<string, number>; targetProfitDefault: number | null;
   /** Profit Controller : objectif bénéfice net ÷ pub (%), plafonds de protection (DH), fenêtre d'analyse (jours) */
   adProfitTargetPct: number; testBudgetPerProduct: number; testBudgetPerCreative: number;
@@ -51,7 +54,7 @@ export async function getFinanceConfig(): Promise<FinanceConfig> {
   const { data } = await supabaseAdmin.from("app_settings").select("value").eq("key", "finance_config").maybeSingle();
   let v: Partial<FinanceConfig> = {};
   try { const raw = (data as { value?: unknown } | null)?.value; v = (typeof raw === "string" ? JSON.parse(raw) : raw) ?? {}; } catch { v = {}; }
-  return { ...DEFAULT_CLASSIFY, confirmCostDefault: 6, confirmCostByAgent: {}, targetProfitDefault: null,
+  return { ...DEFAULT_CLASSIFY, confirmCostDefault: 6, confirmCostByAgent: {}, targetProfitDefault: null, waFeeMad: 0.23,
     adProfitTargetPct: 33.33, testBudgetPerProduct: 300, testBudgetPerCreative: 100, maxLossPerDay: 200, maxLossPerProduct: 400, controllerDays: 7, maturityDays: 14, dailyBudgetCap: 1960,
     editorCostPerDelivered: 15, simConfirmCost: 10, simPackagingCost: 5, simDeliveryCost: 35, fixedCharges: [],
     testWaveBudget: 300, maxTestProducts: 1, maxTestAccounts: 1, testCreativesPerWave: 4,
@@ -78,14 +81,18 @@ const inRange = (iso: string | null | undefined, from: string, to: string) => {
 export async function getProductFinance(opts: { from: string; to: string; mode: FinanceMode }) {
   const { from, to, mode } = opts;
   const cfg = await getFinanceConfig();
-  const [orders, items, prods, hist, detail, otherSpend] = await Promise.all([
+  const [orders, items, prods, hist, detail, otherSpend, waLogs, waTpl] = await Promise.all([
     all<O>((a, b) => supabaseAdmin.from("orders").select("id, order_number, created_at, status, is_paid, paid_at, confirmed_at, delivered_at, total_amount_mad, actual_cod_collected_mad, actual_delivery_cost, expected_delivery_cost, assigned_to, is_exchange, fulfillment_type, metadata, cost_snapshot, customer_name, editor_earning_mad").order("created_at").range(a, b)),
     all<{ order_id: string; product_id: string | null; quantity: number | null }>((a, b) => supabaseAdmin.from("order_items").select("order_id, product_id, quantity").order("id").range(a, b)),
     supabaseAdmin.from("products").select("id, name, sku, sale_price_mad, purchase_price_mad, packaging_cost_mad, shipping_cost_mad, supplier_terms, fail_cost_mad, lead_cost_mad, target_profit_per_delivered_mad").then((r) => (r.data ?? []) as unknown as Prod[]),
     all<{ order_id: string; to_status: string; created_at: string }>((a, b) => supabaseAdmin.from("order_status_history").select("order_id, to_status, created_at").in("to_status", ["confirmed", "sent_to_delivery", "in_transit", "returned", "refused_delivery"]).order("id").range(a, b)),
     all<{ product_id: string | null; attribution: string; spend_mad: number; spend_date: string; spend_original: number; currency: string; fx_rate: number }>((a, b) => supabaseAdmin.from("ad_spend_detail" as never).select("product_id, attribution, spend_mad, spend_date, spend_original, currency, fx_rate").gte("spend_date", from).lte("spend_date", to).order("id").range(a, b)),
     all<{ product_id: string; spend_mad: number; platform: string }>((a, b) => supabaseAdmin.from("product_ad_spend").select("product_id, spend_mad, platform").neq("platform", "meta").gte("period_start", from).lte("period_end", to).order("id").range(a, b)),
+    all<{ order_id: string | null; created_at: string }>((a, b) => supabaseAdmin.from("whatsapp_message_log").select("order_id, created_at").eq("message_type", "confirmation_template").eq("status", "sent").order("created_at").range(a, b)),
+    supabaseAdmin.from("app_settings").select("value").eq("key", "whatsapp_template").maybeSingle().then((r) => !!((r.data as { value?: { name?: string } } | null)?.value?.name)),
   ]);
+  const waByOrder = new Map<string, string[]>(); // commande → dates des messages facturables
+  for (const l of waLogs) if (l.order_id) (waByOrder.get(l.order_id) ?? waByOrder.set(l.order_id, []).get(l.order_id)!).push(l.created_at);
 
   const real = orders.filter((o) => !/^TEST/i.test(o.customer_name ?? ""));
   const everConf = new Set<string>(), everShip = new Set<string>();
@@ -125,7 +132,7 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
   const deliveryFee = (o: O) => o.fulfillment_type === "self_delivery"
     ? Math.max(0, Number((o.metadata as { self_delivery_fee?: unknown } | null)?.self_delivery_fee ?? 0) || 0)
     : Number(o.actual_delivery_cost ?? o.expected_delivery_cost ?? 35);
-  const confirmCost = (o: O) => (o.assigned_to && cfg.confirmCostByAgent[o.assigned_to] != null) ? cfg.confirmCostByAgent[o.assigned_to] : cfg.confirmCostDefault;
+  const confirmCost = (o: O) => orderConfirmCost(o, cfg);
   // Part d'une commande multi-produits attribuée à un produit (au prorata des pièces)
   const share = (o: O, pid: string) => {
     const l = prodOf.get(o.id) ?? []; const tot = l.reduce((s, x) => s + x.qty, 0) || 1;
@@ -196,6 +203,13 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
     const packTot = shippedSet.reduce((s, o) => s + packCost(o, p.id), 0);
     const confTot = confSet.reduce((s, o) => s + confirmCost(o) * share(o, p.id), 0);
     const ads = spendBy.get(p.id) ?? 0;
+    // Frais WhatsApp : messages facturables des commandes de la période (acquisition = commande créée dans la période ; sinon message envoyé dans la période), au prorata des pièces
+    const waMsgs = mine.reduce((s, o) => {
+      const d = waByOrder.get(o.id); if (!d) return s;
+      const n = mode === "acquisition" ? (inRange(o.created_at, from, to) ? d.length : 0) : d.filter((x) => inRange(x, from, to)).length;
+      return s + n * share(o, p.id);
+    }, 0);
+    const waFeeTot = whatsappFee(waMsgs, cfg.waFeeMad);
     // Montage vidéo : réel connu (montant enregistré) vs estimé (aucun montant → tarif de référence), au prorata des pièces
     const edSplit = splitEditorCost(delivered.map((o) => (o.editor_earning_mad == null ? null : Number(o.editor_earning_mad) * share(o, p.id))), cfg.editorCostPerDelivered * 1);
     const missingCosts = p.purchase_price_mad == null;
@@ -211,6 +225,7 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
       failCost: Number(p.fail_cost_mad ?? 0),
       confirmCost: confSet.length ? confTot / confSet.length : cfg.confirmCostDefault,
       leadCost: Number(p.lead_cost_mad ?? 0),
+      waFee: f.leads ? waFeeTot / f.leads : 0,
       targetProfitPerDelivered: p.target_profit_per_delivered_mad ?? cfg.targetProfitDefault,
       editorCost: delivered.length ? edSplit.total / delivered.length : cfg.editorCostPerDelivered,
     };
@@ -219,7 +234,7 @@ export async function getProductFinance(opts: { from: string; to: string; mode: 
     const rates = funnelRates(f);
     const histRates = { c: hc ?? 0, s: hs ?? 0, d: hd ?? 0 };
     // Seuils/simulations = barème ACTUEL (confirmation + emballage facturés à la livraison). Résultats observés = charges réelles historiques (inchangées).
-    const pfFwd: ProductFinance = { ...pf, confirmCost: cfg.simConfirmCost, shipCost: cfg.simPackagingCost, deliveredCost: cfg.simDeliveryCost, chargesOnDelivery: true };
+    const pfFwd: ProductFinance = { ...pf, waFee: Math.max(pf.waFee ?? 0, waTpl ? cfg.waFeeMad : 0), confirmCost: cfg.simConfirmCost, shipCost: cfg.simPackagingCost, deliveredCost: cfg.simDeliveryCost, chargesOnDelivery: true };
     const be = breakEven(pfFwd, histRates.c, histRates.s, histRates.d);
     const tg = targets(be, histRates.c, pf.targetProfitPerDelivered);
     const fc = mode === "acquisition" ? forecastFunnel(f, histRates) : f;

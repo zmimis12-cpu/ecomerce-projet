@@ -31,6 +31,8 @@ export interface ProductFinance {
   chargesOnDelivery?: boolean;
   /** CF : coût par lead */
   leadCost: number;
+  /** Frais WhatsApp (messages Utility facturables) PAR LEAD — ligne distincte du bilan ; sans effet si absent */
+  waFee?: number;
   /** Objectif de bénéfice par livrée (null = pas défini) */
   targetProfitPerDelivered: number | null;
   /** ED : montage vidéo par commande livrée (tarif éditeur). Absent = 0. */
@@ -51,6 +53,9 @@ export interface Funnel {
 }
 
 export type Rate = number | null; // ratio 0–1, null = N/A
+
+/** Coût par lead tout compris (CF + frais WhatsApp) */
+export const leadBasis = (pf: ProductFinance) => pf.leadCost + (pf.waFee ?? 0);
 
 // ── Utilitaires ─────────────────────────────────────────────────────────────
 
@@ -102,12 +107,13 @@ export function observedResult(pf: ProductFinance, f: Funnel, adSpend: number, r
   const delivery = pf.deliveredCost * f.delivered;
   const returns = pf.failCost * f.failed;
   const leadCosts = pf.leadCost * f.leads;
+  const waFees = (pf.waFee ?? 0) * f.leads;
   const editor = (pf.editorCost ?? 0) * f.delivered;
-  const nonAd = supplier + confirmation + shipping + delivery + returns + leadCosts + editor;
+  const nonAd = supplier + confirmation + shipping + delivery + returns + leadCosts + waFees + editor;
   const result = revenue - nonAd - adSpend;
   return {
     revenue: r2(revenue), supplier: r2(supplier), confirmation: r2(confirmation), shipping: r2(shipping),
-    delivery: r2(delivery), returns: r2(returns), leadCosts: r2(leadCosts), editor: r2(editor),
+    delivery: r2(delivery), returns: r2(returns), leadCosts: r2(leadCosts), waFees: r2(waFees), editor: r2(editor),
     nonAdCosts: r2(nonAd), totalCosts: r2(nonAd + adSpend), adSpend: r2(adSpend),
     marginBeforeAds: r2(revenue - nonAd),
     result: r2(result),
@@ -137,7 +143,7 @@ export function breakEven(pf: ProductFinance, c: number, s: number, d: number) {
     - c * cb.perConfirmed
     - c * s * (cb.perShipped + sup.perShipped)
     - c * s * (1 - d) * pf.failCost
-    - pf.leadCost;
+    - leadBasis(pf);
   return {
     q: r2(q * 10000) / 10000,
     marginPerLead: r2(M),            // = CPL break-even
@@ -206,7 +212,7 @@ export function minDeliveryRate(pf: ProductFinance, c: number, s: number, cpl: n
   const cb = chargeBasis(pf);
   const k = c * s * (P - sup.perDelivered - pf.deliveredCost - (pf.editorCost ?? 0) - cb.perDelivered + pf.failCost);
   if (k <= 0) return null;
-  const need = cpl + c * cb.perConfirmed + c * s * (cb.perShipped + sup.perShipped) + c * s * pf.failCost + pf.leadCost;
+  const need = cpl + c * cb.perConfirmed + c * s * (cb.perShipped + sup.perShipped) + c * s * pf.failCost + leadBasis(pf);
   const d = need / k;
   return d > 1 ? null : Math.max(0, r2(d * 10000) / 10000);
 }
@@ -220,7 +226,7 @@ export function scenario(pf: ProductFinance, leads: number, c: number, s: number
   const revenue = delivered * P;
   const supplier = delivered * sup.perDelivered + shipped * sup.perShipped;
   const cb = chargeBasis(pf);
-  const logistics = confirmed * cb.perConfirmed + shipped * cb.perShipped + delivered * (pf.deliveredCost + (pf.editorCost ?? 0) + cb.perDelivered) + leads * pf.leadCost;
+  const logistics = confirmed * cb.perConfirmed + shipped * cb.perShipped + delivered * (pf.deliveredCost + (pf.editorCost ?? 0) + cb.perDelivered) + leads * leadBasis(pf);
   const returns = failed * pf.failCost;
   const result = revenue - supplier - logistics - returns - adSpend;
   const be = breakEven(pf, c, s, d);

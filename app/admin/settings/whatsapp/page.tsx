@@ -20,7 +20,7 @@ export default async function WhatsAppSettingsPage() {
       </div>
 
       <WhatsAppSettingsForm initial={settings ? {
-        access_token: settings.access_token,
+        access_token: settings.access_token ? "••••••••" + settings.access_token.slice(-4) : "", // jamais le jeton en clair vers le navigateur
         phone_number_id: settings.phone_number_id,
         is_active: settings.is_active,
         message_template: settings.message_template,

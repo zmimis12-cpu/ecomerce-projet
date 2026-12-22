@@ -84,6 +84,8 @@ export default async function FinanceProduitsPage({ searchParams }: { searchPara
             <input name="fx_usdt_mad" defaultValue={String((usdt as { value?: string } | null)?.value ?? "")} className="w-full rounded border px-2 py-1" /></label>
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Confirmation par défaut (DH / confirmée)</span>
             <input name="confirmCostDefault" defaultValue={data.config.confirmCostDefault} className="w-full rounded border px-2 py-1" /></label>
+          <label className="space-y-1"><span className="block text-xs text-muted-foreground">Frais WhatsApp (DH / message Utility facturable)</span>
+            <input name="waFeeMad" defaultValue={data.config.waFeeMad} className="w-full rounded border px-2 py-1" /></label>
           {((agents ?? []) as { user_id: string; display_name: string; active: boolean }[]).map((a) => (
             <label key={a.user_id} className="space-y-1"><span className="block text-xs text-muted-foreground">Confirmation {a.display_name}{a.active ? "" : " (inactive)"} (DH)</span>
               <input name={`agent_${a.user_id}`} defaultValue={data.config.confirmCostByAgent[a.user_id] ?? ""} placeholder={String(data.config.confirmCostDefault)} className="w-full rounded border px-2 py-1" /></label>

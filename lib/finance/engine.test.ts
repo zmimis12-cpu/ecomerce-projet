@@ -220,3 +220,45 @@ test("objectif 500 DH pour 1 500 DH de pub = 33,33 %", () => {
   // à la cible, la marge avant pub couvre pub + 33,33 % de bénéfice
   assert.ok(Math.abs(orders * be.cplBreakEven - 2000) < 5);
 });
+
+import { orderConfirmCost, whatsappFee } from "./confirm-cost";
+import { leadBasis } from "./engine";
+
+test("coût de confirmation : humain, WhatsApp auto = 0, intervention humaine après WhatsApp = 1 seul coût", () => {
+  const cfg = { confirmCostDefault: 6, confirmCostByAgent: { hajar: 10 } };
+  assert.equal(orderConfirmCost({ assigned_to: "hajar", metadata: {} }, cfg), 10);
+  assert.equal(orderConfirmCost({ assigned_to: "autre", metadata: null }, cfg), 6);
+  assert.equal(orderConfirmCost({ assigned_to: null, metadata: null }, cfg), 6);
+  assert.equal(orderConfirmCost({ assigned_to: null, metadata: { wa_confirmation: { at: "x" } } }, cfg), 0);
+  // WhatsApp auto + demande de modification close par Hajar → 10 (une seule fois, pas 0+10+10)
+  assert.equal(orderConfirmCost({ assigned_to: null, metadata: { wa_confirmation: { at: "x" }, wa_edit_request: { status: "done", done_by: "hajar" } } }, cfg), 10);
+  // demande encore ouverte ou close « test » : pas de coût
+  assert.equal(orderConfirmCost({ assigned_to: null, metadata: { wa_confirmation: {}, wa_edit_request: { status: "open" } } }, cfg), 0);
+  assert.equal(orderConfirmCost({ assigned_to: null, metadata: { wa_confirmation: {}, wa_edit_request: { status: "done", done_by: "test" } } }, cfg), 0);
+  // confirmée par humain après une demande de modification : coût humain normal, pas de doublon
+  assert.equal(orderConfirmCost({ assigned_to: "hajar", metadata: { wa_edit_request: { status: "done", done_by: "hajar" } } }, cfg), 10);
+});
+
+test("frais WhatsApp : 0,23 DH par message envoyé, même sans confirmation ; jamais négatif", () => {
+  assert.equal(Math.round(whatsappFee(100, 0.23) * 100) / 100, 23);
+  assert.equal(whatsappFee(0, 0.23), 0);
+  assert.equal(whatsappFee(-3, 0.23), 0);
+  assert.equal(whatsappFee(5, -1), 0);
+});
+
+test("engine : ligne Frais WhatsApp dans le résultat + break-even ; absent = résultats inchangés (historique préservé)", () => {
+  const base = { ...pfTest0(), };
+  const f = { leads: 100, confirmed: 60, shipped: 55, delivered: 30, paid: 30, failed: 25, inTransit: 0, toShip: 0, pendingLeads: 0 };
+  const a = observedResult(base, f, 1000);
+  const b = observedResult({ ...base, waFee: 0.23 }, f, 1000);
+  assert.equal(a.waFees, 0);
+  assert.equal(b.waFees, 23);
+  assert.equal(r2(a.result - b.result), 23);
+  assert.equal(b.revenue, a.revenue); assert.equal(b.supplier, a.supplier); assert.equal(b.confirmation, a.confirmation);
+  assert.equal(r2(a.nonAdCosts + 23), b.nonAdCosts);
+  assert.equal(leadBasis({ ...base, leadCost: 1, waFee: 0.23 }), 1.23);
+  // le break-even baisse exactement de waFee (coût par lead)
+  const be0 = breakEven(base, 0.6, 0.9, 0.5), be1 = breakEven({ ...base, waFee: 0.23 }, 0.6, 0.9, 0.5);
+  assert.equal(r2(be0.cplBreakEven - be1.cplBreakEven), 0.23);
+});
+function pfTest0() { return { pricePerDelivered: 549, supplierCost: 360, supplierTerms: "delivered" as const, deliveredCost: 35, shipCost: 5, failCost: 0, confirmCost: 10, leadCost: 0, targetProfitPerDelivered: null, editorCost: 15 }; }

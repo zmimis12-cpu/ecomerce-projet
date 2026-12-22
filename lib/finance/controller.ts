@@ -81,7 +81,7 @@ export async function getProfitController(opts: { light?: boolean } = {}) {
   const pfRefOf = (r: (typeof mature.rows)[number]): ProductFinance => {
     const fx = ficheOf.get(r.product_id);
     return { ...r.pf, pricePerDelivered: fx?.sale_price_mad ?? r.pf.pricePerDelivered, supplierCost: fx?.purchase_price_mad ?? r.pf.supplierCost,
-      deliveredCost: cfg.simDeliveryCost, shipCost: cfg.simPackagingCost, confirmCost: cfg.simConfirmCost, failCost: r.pf.failCost, leadCost: r.pf.leadCost, editorCost: cfg.editorCostPerDelivered, chargesOnDelivery: true };
+      deliveredCost: cfg.simDeliveryCost, shipCost: cfg.simPackagingCost, confirmCost: cfg.simConfirmCost, failCost: r.pf.failCost, leadCost: r.pf.leadCost, waFee: r.pfFwd.waFee, editorCost: cfg.editorCostPerDelivered, chargesOnDelivery: true };
   };
   const prod = new Map(mature.rows.map((r) => {
     const f = r.funnel;

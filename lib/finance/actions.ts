@@ -38,6 +38,7 @@ export async function saveFinanceConfig(formData: FormData) {
   const next = {
     ...cfg,
     confirmCostDefault: num(formData.get("confirmCostDefault")) ?? cfg.confirmCostDefault,
+    waFeeMad: num(formData.get("waFeeMad")) ?? cfg.waFeeMad,
     targetProfitDefault: num(formData.get("targetProfitDefault")),
     minLeads: num(formData.get("minLeads")) ?? cfg.minLeads,
     minClosed: num(formData.get("minClosed")) ?? cfg.minClosed,

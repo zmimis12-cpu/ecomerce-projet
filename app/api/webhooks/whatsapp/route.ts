@@ -2,7 +2,7 @@
  * Webhook WhatsApp Cloud API (Meta).
  *  GET  : vérification de l'abonnement (hub.verify_token).
  *  POST : messages entrants. Signature x-hub-signature-256 OBLIGATOIRE (secret de l'app Meta).
- * Réglage : app_settings « whatsapp_webhook » = { app_secret, verify_token } (ou env WHATSAPP_APP_SECRET / WHATSAPP_VERIFY_TOKEN).
+ * Secrets : variables Vercel WHATSAPP_APP_SECRET / WHATSAPP_VERIFY_TOKEN (recommandé) ; repli app_settings « whatsapp_webhook ». Jamais loggés.
  * Sans secret configuré, tout POST est refusé : rien n'est traité.
  */
 import { NextResponse, type NextRequest } from "next/server";
@@ -16,7 +16,8 @@ async function conf(): Promise<{ app_secret?: string; verify_token?: string }> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data } = await (supabaseAdmin as any).from("app_settings").select("value").eq("key", "whatsapp_webhook").maybeSingle();
   const v = (data?.value ?? {}) as { app_secret?: string; verify_token?: string };
-  return { app_secret: v.app_secret || process.env.WHATSAPP_APP_SECRET, verify_token: v.verify_token || process.env.WHATSAPP_VERIFY_TOKEN };
+  // Priorité aux variables d'environnement Vercel (chiffrées, hors base et hors Git) ; la base n'est qu'un repli.
+  return { app_secret: process.env.WHATSAPP_APP_SECRET || v.app_secret, verify_token: process.env.WHATSAPP_VERIFY_TOKEN || v.verify_token };
 }
 
 export async function GET(req: NextRequest) {
