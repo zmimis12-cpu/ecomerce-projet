@@ -49,3 +49,22 @@ export async function sendWhatsAppMedia(creds: MetaCreds, to: string, mediaUrl: 
     [mediaType]: { link: mediaUrl },
   });
 }
+
+/**
+ * Message MODÈLE (template approuvé par Meta). Obligatoire pour écrire le PREMIER message à un client :
+ * un texte libre n'est accepté que dans les 24 h après un message du client (erreur Meta 131047 sinon).
+ * bodyParams = valeurs des variables {{1}}, {{2}}… du corps du modèle, dans l'ordre.
+ */
+export async function sendWhatsAppTemplate(creds: MetaCreds, to: string, name: string, lang: string, bodyParams: string[]) {
+  return metaRequest(creds, {
+    to,
+    type: "template",
+    template: {
+      name,
+      language: { code: lang },
+      ...(bodyParams.length
+        ? { components: [{ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) }] }
+        : {}),
+    },
+  });
+}

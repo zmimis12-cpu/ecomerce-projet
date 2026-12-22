@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/session";
 import { toInternationalMorocco } from "@/lib/delivery/phone-utils";
-import { sendWhatsAppText, sendWhatsAppMedia, type MetaCreds } from "@/lib/whatsapp/meta-client";
+import { sendWhatsAppText, sendWhatsAppMedia, sendWhatsAppTemplate, type MetaCreds } from "@/lib/whatsapp/meta-client";
 
 const MANAGER = ["super_admin", "admin", "manager"] as const;
 
@@ -139,9 +139,16 @@ export async function sendOrderConfirmationWhatsApp(orderId: string): Promise<{
 
     const text = fillTemplate(settings.message_template, orderVars(o, (items ?? []) as ItemLite[]));
 
-    const textRes = await sendWhatsAppText(creds, phone, text);
+    // Modèle approuvé (réglage app_settings « whatsapp_template » = { name, lang, params:[…variables] }) :
+    // obligatoire pour écrire en premier à un client. Sans modèle → texte libre (accepté seulement dans la fenêtre de 24 h).
+    const { data: tplRow } = await supabaseAdmin.from("app_settings").select("value").eq("key", "whatsapp_template").maybeSingle();
+    const tpl = ((tplRow as { value?: unknown } | null)?.value ?? null) as { name?: string; lang?: string; params?: string[] } | null;
+    const vars = orderVars(o, (items ?? []) as ItemLite[]);
+    const textRes = tpl?.name
+      ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")))
+      : await sendWhatsAppText(creds, phone, text);
     await supabaseAdmin.from("whatsapp_message_log").insert({
-      order_id: orderId, phone, message_type: "confirmation_text",
+      order_id: orderId, phone, message_type: tpl?.name ? "confirmation_template" : "confirmation_text",
       status: textRes.ok ? "sent" : "failed", error: textRes.error ?? null,
     } as never);
 
