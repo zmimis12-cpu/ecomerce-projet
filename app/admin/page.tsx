@@ -16,6 +16,8 @@ import { getStoreOptions } from "@/lib/delivery/store-filter-helper";
 import { ProductPerformanceTable } from "@/components/dashboard/product-performance-table";
 import { FinanceChart } from "@/components/dashboard/finance-chart";
 import { AdSpendByPlatform } from "@/components/dashboard/ad-spend-by-platform";
+import { WhatsAppConfirmStats } from "@/components/dashboard/whatsapp-confirm-stats";
+import { getWhatsAppStats } from "@/lib/whatsapp/stats";
 
 export const metadata: Metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -48,12 +50,13 @@ export default async function AdminDashboardPage({
     ? (from === to ? new Date(from).toLocaleDateString("fr-FR") : `du ${new Date(from).toLocaleDateString("fr-FR")} au ${new Date(to).toLocaleDateString("fr-FR")}`)
     : "depuis le début";
 
-  const [summary, products, daily, storeOptions, adSpendByPlatform] = await Promise.all([
+  const [summary, products, daily, storeOptions, adSpendByPlatform, waStats] = await Promise.all([
     canSeeFinance ? getDashboardSummary(filter) : null,
     canSeeFinance ? getProductPerformance(filter) : null,
     canSeeFinance ? getDailyFinance(14, storeId) : null,
     getStoreOptions(),
     canSeeFinance ? getAdSpendByPlatform(filter) : null,
+    canSeeFinance ? getWhatsAppStats(from ?? "2020-01-01", to ?? todayMa).catch(() => null) : null,
   ]);
 
   // ── Store filter indicator for title
@@ -252,6 +255,7 @@ export default async function AdminDashboardPage({
             {adSpendByPlatform && adSpendByPlatform.rows.length > 0 && (
               <AdSpendByPlatform rows={adSpendByPlatform.rows} grandTotal={adSpendByPlatform.grand_total} />
             )}
+            {waStats && <WhatsAppConfirmStats s={waStats} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <KpiCard label="COGS"            value={mad(summary.total_cogs)}   />
               <KpiCard label="Coût Livraison"  value={mad(summary.total_delivery_cost)} icon={Truck} />

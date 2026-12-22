@@ -55,16 +55,14 @@ export async function sendWhatsAppMedia(creds: MetaCreds, to: string, mediaUrl: 
  * un texte libre n'est accepté que dans les 24 h après un message du client (erreur Meta 131047 sinon).
  * bodyParams = valeurs des variables {{1}}, {{2}}… du corps du modèle, dans l'ordre.
  */
-export async function sendWhatsAppTemplate(creds: MetaCreds, to: string, name: string, lang: string, bodyParams: string[]) {
+export async function sendWhatsAppTemplate(creds: MetaCreds, to: string, name: string, lang: string, bodyParams: string[], buttonPayloads: string[] = []) {
+  const components: unknown[] = [];
+  if (bodyParams.length) components.push({ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) });
+  // Boutons « réponse rapide » : le payload (hz:c:<id> / hz:e:<id>) revient dans le webhook → identification EXACTE de la commande.
+  buttonPayloads.forEach((payload, index) => components.push({ type: "button", sub_type: "quick_reply", index: String(index), parameters: [{ type: "payload", payload }] }));
   return metaRequest(creds, {
     to,
     type: "template",
-    template: {
-      name,
-      language: { code: lang },
-      ...(bodyParams.length
-        ? { components: [{ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) }] }
-        : {}),
-    },
+    template: { name, language: { code: lang }, ...(components.length ? { components } : {}) },
   });
 }

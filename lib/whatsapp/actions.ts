@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/session";
 import { toInternationalMorocco } from "@/lib/delivery/phone-utils";
+import { payloadFor } from "@/lib/whatsapp/inbound-core";
 import { sendWhatsAppText, sendWhatsAppMedia, sendWhatsAppTemplate, type MetaCreds } from "@/lib/whatsapp/meta-client";
 
 const MANAGER = ["super_admin", "admin", "manager"] as const;
@@ -159,7 +160,7 @@ export async function sendOrderConfirmationWhatsApp(orderId: string, force = fal
     // Modèle = message initié par l'entreprise : seulement si le client a vu la phrase de consentement du formulaire.
     if (tpl?.name && !force && !o.metadata?.wa_consent) return { sent: false, reason: "Pas de consentement WhatsApp enregistré pour cette commande." };
     const textRes = tpl?.name
-      ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")))
+      ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")), [payloadFor("confirm", orderId), payloadFor("edit", orderId)])
       : await sendWhatsAppText(creds, phone, text);
     await supabaseAdmin.from("whatsapp_message_log").insert({
       order_id: orderId, phone, message_type: tpl?.name ? "confirmation_template" : "confirmation_text",
