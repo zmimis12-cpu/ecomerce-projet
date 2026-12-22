@@ -65,3 +65,22 @@ test("modifier : crée une demande, jamais de confirmation ; pas si terminale ; 
 test("bouton inconnu → ignoré", () => {
   assert.deepEqual(decide(mk(), { kind: "unknown", from: FROM }), { action: "ignore", reason: "unknown_button" });
 });
+
+test("refuser : en attente → refuse ; payload et texte reconnus", () => {
+  const a = extractButtonEvents(wrap({ id: "r1", from: FROM, type: "button", button: { payload: payloadFor("refuse", ID), text: "رفض الطلب" } }));
+  assert.deepEqual([a[0].kind, a[0].orderId], ["refuse", ID]);
+  const b = extractButtonEvents(wrap({ id: "r2", from: FROM, type: "button", button: { payload: "", text: "رفض الطلب" } }));
+  assert.deepEqual([b[0].kind, b[0].orderId], ["refuse", null]);
+  assert.deepEqual(decide(mk(), { kind: "refuse", from: FROM }), { action: "refuse" });
+  assert.deepEqual(decide(mk({ status: "no_answer" }), { kind: "refuse", from: FROM }), { action: "refuse" });
+});
+
+test("refuser : jamais sur confirmée / annulée / expédiée / livrée / déjà refusée ; autre numéro / doublon / ambigu = alerte", () => {
+  for (const st of ["confirmed", "cancelled", "sent_to_delivery", "in_transit", "delivered", "paid", "exchanged", "returned", "refused", "refused_delivery"]) {
+    assert.equal(decide(mk({ status: st }), { kind: "refuse", from: FROM }).action, "ignore", st);
+  }
+  assert.deepEqual(decide(mk(), { kind: "refuse", from: "212699999999" }), { action: "alert_only", reason: "phone_mismatch" });
+  assert.deepEqual(decide(mk({ is_duplicate: true }), { kind: "refuse", from: FROM }), { action: "alert_only", reason: "duplicate" });
+  assert.deepEqual(decide(mk(), { kind: "refuse", from: FROM }, 2), { action: "alert_only", reason: "ambiguous_order" });
+  assert.deepEqual(decide(mk({ metadata: { wa_refusal: { at: "x" } } }), { kind: "refuse", from: FROM }), { action: "ignore", reason: "already_wa_refused" });
+});

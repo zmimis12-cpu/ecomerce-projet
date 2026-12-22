@@ -155,7 +155,7 @@ export async function sendOrderConfirmationWhatsApp(orderId: string, force = fal
     // Modèle approuvé (réglage app_settings « whatsapp_template » = { name, lang, params:[…variables] }) :
     // obligatoire pour écrire en premier à un client. Sans modèle → texte libre (accepté seulement dans la fenêtre de 24 h).
     const { data: tplRow } = await supabaseAdmin.from("app_settings").select("value").eq("key", "whatsapp_template").maybeSingle();
-    const tpl = ((tplRow as { value?: unknown } | null)?.value ?? null) as { name?: string; lang?: string; params?: string[] } | null;
+    const tpl = ((tplRow as { value?: unknown } | null)?.value ?? null) as { name?: string; lang?: string; params?: string[]; buttons?: ("confirm" | "edit" | "refuse")[] } | null;
     const vars = orderVars(o, (items ?? []) as ItemLite[]);
     // Modèle = message initié par l'entreprise : seulement si le client a vu la phrase de consentement du formulaire.
     // Envoi AUTOMATIQUE = uniquement via modèle approuvé (jamais de texte libre non sollicité, décision 22/12).
@@ -163,7 +163,7 @@ export async function sendOrderConfirmationWhatsApp(orderId: string, force = fal
     if (!tpl?.name) return { sent: false, reason: "Aucun modèle WhatsApp approuvé actif : pas d'envoi (texte libre refusé par WhatsApp hors fenêtre 24 h)." };
     if (tpl?.name && !force && !o.metadata?.wa_consent) return { sent: false, reason: "Pas de consentement WhatsApp enregistré pour cette commande." };
     const textRes = tpl?.name
-      ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")), [payloadFor("confirm", orderId), payloadFor("edit", orderId)])
+      ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")), (tpl.buttons?.length ? tpl.buttons : (["confirm", "edit"] as ("confirm" | "edit" | "refuse")[])).map((k) => payloadFor(k, orderId)))
       : await sendWhatsAppText(creds, phone, text);
     await supabaseAdmin.from("whatsapp_message_log").insert({
       order_id: orderId, phone, message_type: tpl?.name ? "confirmation_template" : "confirmation_text",

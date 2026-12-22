@@ -3,6 +3,7 @@
  * Règles validées par Zack (22/12) — voir inbound-core.ts pour la décision pure.
  *  - « تأكيد الطلب »  : commande encore en attente (Nouvelle / pas de réponse) → Confirmée, source = WhatsApp automatique,
  *                       assignation retirée, confirmed_by NULL (pas attribuée à la confirmatrice), date/heure enregistrées.
+ *  - « رفض الطلب »     : commande en attente → Refusée (source WhatsApp, sans confirmatrice, assignation retirée).
  *  - « تعديل الطلب »  : demande de modification ouverte + alerte confirmatrice, commande NON modifiée / NON confirmée.
  *  - jamais de modification d'une commande annulée / expédiée / livrée / etc. ; jamais de confirmation si l'identification est ambiguë.
  *  - anti-doublon : chaque message entrant (wamid) n'est traité qu'une fois (clé app_settings « wa_in:<wamid> »).
@@ -78,6 +79,21 @@ export async function processButtonEvent(ev: ButtonEvent, opts: { sideEffects?: 
           await db.from("orders").update({ sheet_sync_status: (r as { success?: boolean })?.success === false ? "failed" : "synced" }).eq("id", order.id);
         }).catch(console.error);
       }
+      await db.from("app_settings").update({ value: { at: now, order: order.id, result: decision } }).eq("key", claimKey);
+      return { ...base, done: true };
+    }
+
+    if (decision.action === "refuse") {
+      const { data: upd } = await db.from("orders").update({
+        status: "refused", assigned_to: null, assigned_at: null, callback_scheduled_at: null,
+        metadata: { ...meta, wa_refusal: { at: now, wamid: ev.wamid, source: "whatsapp_auto" } },
+        notes: [order.notes, `❌ Refus client par WhatsApp (bouton « رفض الطلب ») — ${new Date().toLocaleString("fr-FR", { timeZone: "Africa/Casablanca" })}`].filter(Boolean).join("\n"),
+      }).eq("id", order.id).in("status", ["new", "no_answer"]).select("id");
+      if (!upd?.length) {
+        await db.from("app_settings").update({ value: { at: now, order: order.id, result: { action: "ignore", reason: "status_changed" } } }).eq("key", claimKey);
+        return { ...base, decision: { action: "ignore", reason: "terminal_status" }, done: false };
+      }
+      await db.from("order_status_history").insert({ order_id: order.id, from_status: order.status, to_status: "refused", changed_by: null, notes: "Refusée par le client via WhatsApp (bouton « رفض الطلب »)" });
       await db.from("app_settings").update({ value: { at: now, order: order.id, result: decision } }).eq("key", claimKey);
       return { ...base, done: true };
     }

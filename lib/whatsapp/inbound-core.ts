@@ -5,7 +5,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type ButtonKind = "confirm" | "edit" | "unknown";
+export type ButtonKind = "confirm" | "edit" | "refuse" | "unknown";
 
 export interface ButtonEvent {
   wamid: string;          // id du message entrant (clé d'anti-doublon)
@@ -29,20 +29,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const norm = (s: string) => s.replace(/[\u064B-\u065F\u0640]/g, "").replace(/\s+/g, " ").trim();
 const TXT_CONFIRM = norm("تأكيد الطلب");
 const TXT_EDIT = norm("تعديل الطلب");
+const TXT_REFUSE = norm("رفض الطلب");
 
-export function payloadFor(kind: "confirm" | "edit", orderId: string): string {
-  return `hz:${kind === "confirm" ? "c" : "e"}:${orderId}`;
+export function payloadFor(kind: "confirm" | "edit" | "refuse", orderId: string): string {
+  return `hz:${kind === "confirm" ? "c" : kind === "edit" ? "e" : "r"}:${orderId}`;
 }
 
 function parseButton(payload: string, text: string): { kind: ButtonKind; orderId: string | null } {
-  const m = /^hz:([ce]):(.+)$/.exec(payload.trim());
+  const m = /^hz:([cer]):(.+)$/.exec(payload.trim());
   if (m) {
     const id = m[2].trim();
-    return { kind: m[1] === "c" ? "confirm" : "edit", orderId: UUID.test(id) ? id.toLowerCase() : null };
+    return { kind: m[1] === "c" ? "confirm" : m[1] === "r" ? "refuse" : "edit", orderId: UUID.test(id) ? id.toLowerCase() : null };
   }
   const t = norm(text);
   if (t === TXT_CONFIRM) return { kind: "confirm", orderId: null };
   if (t === TXT_EDIT) return { kind: "edit", orderId: null };
+  if (t === TXT_REFUSE) return { kind: "refuse", orderId: null };
   return { kind: "unknown", orderId: null };
 }
 
@@ -93,9 +95,10 @@ export interface OrderLite {
 
 export type Decision =
   | { action: "confirm" }
+  | { action: "refuse" }
   | { action: "edit_request" }
   | { action: "alert_only"; reason: "phone_mismatch" | "duplicate" | "ambiguous_order" }
-  | { action: "ignore"; reason: "unknown_button" | "order_not_found" | "terminal_status" | "already_confirmed" | "already_wa_confirmed" | "edit_already_open" | "ambiguous_order" };
+  | { action: "ignore"; reason: "unknown_button" | "order_not_found" | "terminal_status" | "already_confirmed" | "already_wa_confirmed" | "already_wa_refused" | "edit_already_open" | "ambiguous_order" };
 
 /**
  * Décision sans effet de bord.
@@ -106,7 +109,7 @@ export function decide(order: OrderLite | null, ev: Pick<ButtonEvent, "kind" | "
   if (ev.kind === "unknown") return { action: "ignore", reason: "unknown_button" };
   if (!order) return { action: "ignore", reason: candidates > 1 ? "ambiguous_order" : "order_not_found" };
   if (candidates > 1) return { action: "alert_only", reason: "ambiguous_order" };
-  const allowed = ev.kind === "confirm" ? PENDING_STATUSES : EDITABLE_STATUSES;
+  const allowed = ev.kind === "confirm" || ev.kind === "refuse" ? PENDING_STATUSES : EDITABLE_STATUSES;
   if (!(allowed as readonly string[]).includes(order.status)) {
     // « confirmée » + clic Confirmer = rien à faire ; tout autre statut (annulée, expédiée, livrée, refusée…) = intouchable
     return order.status === "confirmed" && ev.kind === "confirm"
@@ -118,6 +121,12 @@ export function decide(order: OrderLite | null, ev: Pick<ButtonEvent, "kind" | "
     if (order.is_duplicate) return { action: "alert_only", reason: "duplicate" };
     if (order.metadata && (order.metadata as { wa_confirmation?: unknown }).wa_confirmation) return { action: "ignore", reason: "already_wa_confirmed" };
     return { action: "confirm" };
+  }
+  if (ev.kind === "refuse") {
+    if (!phoneOk) return { action: "alert_only", reason: "phone_mismatch" };
+    if (order.is_duplicate) return { action: "alert_only", reason: "duplicate" };
+    if (order.metadata && (order.metadata as { wa_refusal?: unknown }).wa_refusal) return { action: "ignore", reason: "already_wa_refused" };
+    return { action: "refuse" };
   }
   // edit : jamais de modification automatique ; on ouvre (une seule fois) une demande
   const open = (order.metadata as { wa_edit_request?: { status?: string } } | null)?.wa_edit_request?.status === "open";
