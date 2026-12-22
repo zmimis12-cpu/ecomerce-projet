@@ -159,7 +159,8 @@ export async function sendOrderConfirmationWhatsApp(orderId: string, force = fal
     const vars = orderVars(o, (items ?? []) as ItemLite[]);
     // Modèle = message initié par l'entreprise : seulement si le client a vu la phrase de consentement du formulaire.
     // Envoi AUTOMATIQUE = uniquement via modèle approuvé (jamais de texte libre non sollicité, décision 22/12).
-    if (!tpl?.name && !force) return { sent: false, reason: "Aucun modèle WhatsApp actif : pas d'envoi automatique." };
+    // Y compris l'envoi manuel « Renvoyer » (force) : jamais de texte libre à un client qui n'a pas écrit en premier.
+    if (!tpl?.name) return { sent: false, reason: "Aucun modèle WhatsApp approuvé actif : pas d'envoi (texte libre refusé par WhatsApp hors fenêtre 24 h)." };
     if (tpl?.name && !force && !o.metadata?.wa_consent) return { sent: false, reason: "Pas de consentement WhatsApp enregistré pour cette commande." };
     const textRes = tpl?.name
       ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")), [payloadFor("confirm", orderId), payloadFor("edit", orderId)])
