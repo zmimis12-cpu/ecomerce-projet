@@ -111,7 +111,7 @@ export async function generateManualWhatsAppConfirmation(orderId: string): Promi
  * ET manuellement via le bouton "Renvoyer confirmation WhatsApp" sur une commande existante.
  * Best-effort: ne bloque jamais la création de commande si WhatsApp échoue.
  */
-export async function sendOrderConfirmationWhatsApp(orderId: string): Promise<{
+export async function sendOrderConfirmationWhatsApp(orderId: string, force = false): Promise<{
   sent: boolean; reason?: string; error?: string;
 }> {
   try {
@@ -122,11 +122,23 @@ export async function sendOrderConfirmationWhatsApp(orderId: string): Promise<{
 
     const { data: order } = await supabaseAdmin
       .from("orders")
-      .select("id, customer_name, customer_phone, customer_city, customer_address, total_amount_mad")
+      .select("id, customer_name, customer_phone, customer_city, customer_address, total_amount_mad, is_duplicate, metadata")
       .eq("id", orderId)
       .single();
     if (!order) return { sent: false, reason: "Commande introuvable." };
-    const o = order as { id: string; customer_name: string; customer_phone: string; customer_city: string; customer_address: string; total_amount_mad: number | null };
+    const o = order as { id: string; customer_name: string; customer_phone: string; customer_city: string; customer_address: string; total_amount_mad: number | null; is_duplicate: boolean | null; metadata: { wa_consent?: unknown } | null };
+
+    // ── Anti-doublon : pas d'envoi pour un doublon probable, ni si une confirmation est déjà partie
+    // pour cette commande ou pour ce numéro dans les dernières 24 h (envoi manuel « Renvoyer » = force).
+    if (!force) {
+      if (o.is_duplicate) return { sent: false, reason: "Doublon probable : pas d'envoi automatique." };
+      const phoneKey = toMetaFormat(o.customer_phone);
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { data: prior } = await supabaseAdmin.from("whatsapp_message_log").select("id")
+        .eq("status", "sent").in("message_type", ["confirmation_text", "confirmation_template"])
+        .or(`order_id.eq.${orderId},and(phone.eq.${phoneKey},created_at.gte.${since})`).limit(1);
+      if ((prior ?? []).length) return { sent: false, reason: "Confirmation déjà envoyée (anti-doublon)." };
+    }
 
     const { data: items } = await supabaseAdmin
       .from("order_items")
@@ -144,6 +156,8 @@ export async function sendOrderConfirmationWhatsApp(orderId: string): Promise<{
     const { data: tplRow } = await supabaseAdmin.from("app_settings").select("value").eq("key", "whatsapp_template").maybeSingle();
     const tpl = ((tplRow as { value?: unknown } | null)?.value ?? null) as { name?: string; lang?: string; params?: string[] } | null;
     const vars = orderVars(o, (items ?? []) as ItemLite[]);
+    // Modèle = message initié par l'entreprise : seulement si le client a vu la phrase de consentement du formulaire.
+    if (tpl?.name && !force && !o.metadata?.wa_consent) return { sent: false, reason: "Pas de consentement WhatsApp enregistré pour cette commande." };
     const textRes = tpl?.name
       ? await sendWhatsAppTemplate(creds, phone, tpl.name, tpl.lang || "ar", (tpl.params ?? []).map((k) => String((vars as Record<string, unknown>)[k] ?? "")))
       : await sendWhatsAppText(creds, phone, text);
@@ -184,7 +198,7 @@ export async function sendOrderConfirmationWhatsApp(orderId: string): Promise<{
 /** Wrapper avec vérification de rôle — pour le bouton manuel "Renvoyer" sur une commande existante */
 export async function resendOrderConfirmationWhatsApp(orderId: string) {
   await requireRole([...MANAGER]);
-  return sendOrderConfirmationWhatsApp(orderId);
+  return sendOrderConfirmationWhatsApp(orderId, true);
 }
 
 // ── Réglages ──────────────────────────────────────────────────────────────────

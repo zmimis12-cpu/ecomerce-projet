@@ -274,6 +274,7 @@ export function OrderFormPublic({ product, productSlug, ctaText = "اطلب ال
           method:"POST", headers:{"Content-Type":"application/json"},
           body: JSON.stringify({
             ...form,
+            wa_consent: true, // phrase de consentement affichée sous le bouton (confirmation WhatsApp de CETTE commande)
             customer_city: bestCity(cities, form.customer_city) ?? form.customer_city.trim(),
             customer_address: form.customer_address.trim() || "سيتم تأكيد العنوان عبر الهاتف",
             quantity:     offer.qty,
@@ -749,6 +750,9 @@ export function OrderFormPublic({ product, productSlug, ctaText = "اطلب ال
       {!bm && <p style={{ textAlign:"center", fontSize:"11px", color:"#9ca3af", marginTop:"10px" }}>
         بياناتك محفوظة وآمنة · الدفع عند الاستلام فقط
       </p>}
+      <p style={{ textAlign:"center", fontSize:"11px", color:"#9ca3af", marginTop:"8px" }}>
+        بإرسال الطلب كتوافق تتوصل برسالة تأكيد ديال هاد الطلب على واتساب (مرة وحدة).
+      </p>
     </form>
     <script dangerouslySetInnerHTML={{ __html: "(function(){var f=document.getElementById('sp-order-form');if(!f||window.__spReady)return;f.addEventListener('submit',function(e){if(!window.__spReady){e.preventDefault();window.__spPending=1;var b=f.querySelector('button[type=submit]');if(b)b.style.opacity='.6';}},true);})();" }} />
     </>

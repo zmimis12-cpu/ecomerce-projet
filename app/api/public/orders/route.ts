@@ -361,6 +361,7 @@ export async function POST(request: NextRequest) {
               .map(([k, v]) => [k, String(v).slice(0, 200)]))
           : {}),
         ...(isDuplicate && dupReason ? { dup_reason: dupReason } : {}),
+        ...(body.wa_consent === true ? { wa_consent: { at: new Date().toISOString(), v: 1 } } : {}),
       },
     } as never)
     .select("id, order_number")
