@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
  * tant qu'elle n'est pas traitée, bandeau en bas, titre 🔔, et la page se met à jour toute seule.
  * Aucune autorisation navigateur : le son vient de la page (1 clic « Commencer » pour l'activer, imposé par Chrome).
  */
-type Item = { id: string; n: string; name: string; phone: string; city: string; total: number; tries: number; product: string; edit?: boolean };
+type Item = { id: string; n: string; name: string; phone: string; city: string; total: number; tries: number; product: string; edit?: boolean; issue?: string };
 type Pulse = {
   ok: boolean; newIds: string[]; dueIds: string[]; newItems?: Item[]; dueItems?: Item[];
   alerts: { enabled: boolean; interval: number; beeps: number };
@@ -153,7 +153,7 @@ export function CcAlerts({ agent = true }: { agent?: boolean }) {
   const close = (id: string) => setCards((c) => c.filter((x) => x.id !== id));
   const href = (id: string) => (agent ? `/admin/call-center/orders/${id}` : `/admin/orders/${id}`);
 
-  const label = (c: Card) => c.edit ? "✏️ Le client demande une modification (WhatsApp)" : c.kind === "new" ? "Nouvelle commande" : c.kind === "rappel" ? `Rappel n°${c.tries + 1} — revenue Nouvelle` : `Rappel n°${c.tries + 1} — pas de réponse`;
+  const label = (c: Card) => c.issue ? `📦 Colis bloqué : ${c.issue}` : c.edit ? "✏️ Le client demande une modification (WhatsApp)" : c.kind === "new" ? "Nouvelle commande" : c.kind === "rappel" ? `Rappel n°${c.tries + 1} — revenue Nouvelle` : `Rappel n°${c.tries + 1} — pas de réponse`;
   const color = (c: Card) => (c.kind === "new" ? "#16a34a" : "#ea580c");
 
   return (

@@ -50,6 +50,8 @@ export async function GET(req: NextRequest) {
   }
   // Call center : « pas de réponse » → « Nouvelle » à l'heure du rappel (< 15 j, heures d'appel)
   result.ccRequeue = await safe(async () => { const { requeueNoAnswerOrders } = await import("@/lib/call-center/requeue"); return requeueNoAnswerOrders(); });
+  // Suivi de livraison WhatsApp : colis en transit + téléphone livreur → 1 message modèle au client (off par défaut)
+  result.waDeliveryNotify = await safe(async () => { const { notifyOutForDelivery, flagDeliveryIssues } = await import("@/lib/whatsapp/delivery-notify"); return { notify: await notifyOutForDelivery(), issues: await flagDeliveryIssues() }; });
   // Formulaire instantané Meta (*6) → commandes
   result.metaLeadForms = await safe(async () => { const { syncMetaLeadForms } = await import("@/lib/meta/leadgen-sync"); return syncMetaLeadForms(); });
   // Réponse auto aux commentaires FB/Instagram des posts en pub (off par défaut)

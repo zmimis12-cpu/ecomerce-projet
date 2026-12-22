@@ -21,21 +21,27 @@ export async function GET() {
   // Demandes de modification envoyées par le client via le bouton WhatsApp « تعديل الطلب » (ouvertes tant que non traitées)
   let qEdit = db.from("orders").select(cols).filter("metadata->wa_edit_request->>status", "eq", "open")
     .in("status", ["new", "no_answer", "confirmed"]).limit(100);
+  // Colis bloqués (Injoignable / Reportée / Rappel en cours…) détectés par le cron livraison, ouverts tant que non traités
+  let qIssue = db.from("orders").select(cols + ", metadata").filter("metadata->delivery_issue->>open", "eq", "true")
+    .in("status", ["sent_to_delivery", "in_transit"]).limit(100);
   if (agent) {
+    qIssue = qIssue.or(`assigned_to.eq.${session.authId},assigned_to.is.null`);
     qNew = qNew.eq("assigned_to", session.authId); qDue = qDue.eq("assigned_to", session.authId);
     qEdit = qEdit.or(`assigned_to.eq.${session.authId},assigned_to.is.null`);
   }
-  const [{ data: n }, { data: d0 }, { data: r }, { data: ed }] = await Promise.all([
-    qNew, qDue, db.from("app_settings").select("value").eq("key", "cc_callback_rules").maybeSingle(), qEdit,
+  const [{ data: n }, { data: d0 }, { data: r }, { data: ed }, { data: is0 }] = await Promise.all([
+    qNew, qDue, db.from("app_settings").select("value").eq("key", "cc_callback_rules").maybeSingle(), qEdit, qIssue,
   ]);
+  const issueMap = new Map<string, string>(((is0 ?? []) as { id: string; metadata: { delivery_issue?: { status?: string } } | null }[]).map((x) => [x.id, String(x.metadata?.delivery_issue?.status ?? "")]));
   const editIds = new Set(((ed ?? []) as { id: string }[]).map((x) => x.id));
-  const d = [...((d0 ?? []) as { id: string }[]).filter((x) => !editIds.has(x.id)), ...((ed ?? []) as { id: string }[])];
+  const d = [...((d0 ?? []) as { id: string }[]).filter((x) => !editIds.has(x.id)), ...((ed ?? []) as { id: string }[]), ...((is0 ?? []) as { id: string }[])];
   const rules = normalizeCallbackRules(r?.value);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const item = (x: any) => ({
     id: x.id, n: x.order_number, name: x.customer_name ?? "", phone: x.customer_phone ?? "", city: x.customer_city ?? "",
     total: Number(x.total_amount ?? 0), tries: Number(x.call_attempts ?? 0),
     edit: editIds.has(x.id),
+    issue: issueMap.get(x.id) || undefined,
     product: ((x.order_items ?? []) as { product_name: string; quantity: number }[]).map((i) => (i.quantity > 1 ? `${i.quantity}× ` : "") + i.product_name).join(", "),
   });
   return NextResponse.json({

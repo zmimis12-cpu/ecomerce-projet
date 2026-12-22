@@ -318,6 +318,7 @@ export async function updateOrderStatus(
   if (error) return { success: false, error: error.message };
 
   import("@/lib/whatsapp/inbound").then((m) => m.closeEditRequest(orderId, session.authId)).catch(() => {});
+  import("@/lib/whatsapp/delivery-notify").then((m) => m.closeDeliveryIssue(orderId, session.authId)).catch(() => {});
   // Log history
   await supabase.from("order_status_history").insert({
     order_id:    orderId,

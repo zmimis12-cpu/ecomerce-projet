@@ -122,6 +122,7 @@ export async function logCall(data: {
   await supabaseAdmin.from("orders").update(updatePayload as never).eq("id", data.orderId);
   // Une demande de modification WhatsApp est close dès que la confirmatrice a traité la commande (appel enregistré)
   import("@/lib/whatsapp/inbound").then((m) => m.closeEditRequest(data.orderId, session.authId)).catch(() => {});
+  import("@/lib/whatsapp/delivery-notify").then((m) => m.closeDeliveryIssue(data.orderId, session.authId)).catch(() => {});
 
   // ── Status history ────────────────────────────────────────────────────────
   await supabaseAdmin.from("order_status_history").insert({
