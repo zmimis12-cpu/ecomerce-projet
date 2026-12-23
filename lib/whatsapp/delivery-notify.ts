@@ -10,15 +10,37 @@ import { sendWhatsAppTemplate, type MetaCreds } from "@/lib/whatsapp/meta-client
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabaseAdmin as any;
 
-interface Cfg { enabled?: boolean; template?: string; lang?: string; requireConsent?: boolean }
+type Kind = "out" | "unreachable" | "confirmed" | "status";
+interface Cfg { enabled?: boolean; template?: string; lang?: string; requireConsent?: boolean; kinds?: Kind[]; templates?: Partial<Record<Kind, string>> }
+
+const DEFAULT_TPL: Record<Kind, string> = { out: "hz_out_for_delivery_ar", unreachable: "hz_delivery_unreachable_ar", confirmed: "hz_delivery_confirmed_ar", status: "hz_delivery_status_ar" };
+// « Où est le colis » : seulement les étapes d'acheminement (les statuts bloquants passent par le call center).
+const PLACE_AR: { re: RegExp; text: string }[] = [
+  { re: /^re[çc]u/i, text: "تسلمو الطلب ديالك فمركز الشركة وجاري التحضير للتوزيع" },
+  { re: /hub/i, text: "وصل لمركز التوزيع ديال مدينتك" },
+  { re: /programm/i, text: "الطلب ديالك مبرمج للتوصيل" },
+];
 
 const toMeta = (p: string) => "212" + String(p ?? "").replace(/\D/g, "").slice(-9);
 const fmtPhone = (p: string) => { const d = String(p ?? "").replace(/\D/g, "").replace(/^212/, "0"); return d.startsWith("0") ? d : "0" + d; };
 
+/** Statut transporteur (sans « * ») → type de message, ou null. « Confirmé par livreur » = le livreur a appelé et confirmé avec le client. */
+export function deliveryKind(ext: string | null | undefined): { kind: Kind; place?: string } | null {
+  const s = String(ext ?? "").replace(/\s*\*+$/, "").trim();
+  if (/injoignable/i.test(s)) return { kind: "unreachable" };
+  if (/confirm[ée] par livreur/i.test(s)) return { kind: "confirmed" };
+  if (/en cours de livraison/i.test(s)) return { kind: "out" };
+  const pl = PLACE_AR.find((x) => x.re.test(s));
+  return pl ? { kind: "status", place: pl.text } : null;
+}
+
 export async function notifyOutForDelivery(): Promise<{ enabled: boolean; sent: number; failed: number; skipped: number }> {
   const { data: row } = await db.from("app_settings").select("value").eq("key", "wa_delivery_notify").maybeSingle();
   const cfg = ((typeof row?.value === "string" ? JSON.parse(row.value) : row?.value) ?? {}) as Cfg;
-  if (!cfg.enabled || !cfg.template) return { enabled: false, sent: 0, failed: 0, skipped: 0 };
+  if (!cfg.enabled) return { enabled: false, sent: 0, failed: 0, skipped: 0 };
+  const kinds = new Set<Kind>(cfg.kinds?.length ? cfg.kinds : cfg.template ? ["out"] : []);
+  const tplName = (k: Kind) => (k === "out" ? cfg.templates?.out ?? cfg.template ?? DEFAULT_TPL.out : cfg.templates?.[k] ?? DEFAULT_TPL[k]);
+  if (!kinds.size) return { enabled: false, sent: 0, failed: 0, skipped: 0 };
 
   const { data: st } = await db.from("whatsapp_settings").select("*").limit(1).maybeSingle();
   if (!st?.is_active || !st.access_token || !st.phone_number_id) return { enabled: true, sent: 0, failed: 0, skipped: 0 };
@@ -26,24 +48,32 @@ export async function notifyOutForDelivery(): Promise<{ enabled: boolean; sent: 
 
   const since = new Date(Date.now() - 3 * 86400000).toISOString();
   const { data: orders } = await db.from("orders")
-    .select("id, customer_name, customer_phone, delivery_driver_phone, delivery_tracking_number, is_duplicate, metadata")
-    .eq("status", "in_transit").not("delivery_driver_phone", "is", null).not("delivery_tracking_number", "is", null)
-    .gte("sent_to_delivery_at", since).limit(200);
+    .select("id, customer_name, customer_phone, total_amount_mad, delivery_driver_phone, delivery_tracking_number, delivery_external_status, is_duplicate, metadata")
+    .in("status", ["sent_to_delivery", "in_transit"]).not("delivery_tracking_number", "is", null)
+    .gte("sent_to_delivery_at", since).limit(300);
 
   let sent = 0, failed = 0, skipped = 0;
-  for (const o of (orders ?? []) as { id: string; customer_name: string; customer_phone: string; delivery_driver_phone: string; delivery_tracking_number: string; is_duplicate: boolean | null; metadata: Record<string, unknown> | null }[]) {
-    const meta = o.metadata ?? {};
-    if (o.is_duplicate || (meta as { wa_delivery_notice?: unknown }).wa_delivery_notice || (cfg.requireConsent && !(meta as { wa_consent?: unknown }).wa_consent)) { skipped++; continue; }
-    // revendication atomique : une seule notification par commande
-    const { data: claim } = await db.from("orders").update({ metadata: { ...meta, wa_delivery_notice: { at: new Date().toISOString(), status: "sending" } } })
-      .eq("id", o.id).is("metadata->wa_delivery_notice", null).select("id");
+  for (const o of (orders ?? []) as { id: string; customer_name: string; customer_phone: string; total_amount_mad: number | null; delivery_driver_phone: string | null; delivery_tracking_number: string; delivery_external_status: string | null; is_duplicate: boolean | null; metadata: Record<string, unknown> | null }[]) {
+    const meta = (o.metadata ?? {}) as { wa_consent?: unknown; wa_delivery_notice?: unknown; wa_dn?: Record<string, unknown> };
+    const k = deliveryKind(o.delivery_external_status);
+    if (!k || !kinds.has(k.kind) || o.is_duplicate || (cfg.requireConsent && !meta.wa_consent)) { skipped++; continue; }
+    if (k.kind !== "status" && !o.delivery_driver_phone) { skipped++; continue; } // ces modèles donnent le n° du livreur
+    // un message par commande ET par type (ancienne clé wa_delivery_notice = « out » déjà envoyé)
+    if (meta.wa_dn?.[k.kind] || (k.kind === "out" && meta.wa_delivery_notice)) { skipped++; continue; }
+    const stamp = { ...(meta.wa_dn ?? {}), [k.kind]: { at: new Date().toISOString(), status: "sending" } };
+    const { data: claim } = await db.from("orders").update({ metadata: { ...meta, wa_dn: stamp } })
+      .eq("id", o.id).is(`metadata->wa_dn->>${k.kind}`, null).select("id");
     if (!claim?.length) { skipped++; continue; }
     const { data: items } = await db.from("order_items").select("product_name").eq("order_id", o.id).limit(1);
     const product = (items?.[0]?.product_name as string) || "الطلب";
-    const res = await sendWhatsAppTemplate(creds, toMeta(o.customer_phone), cfg.template, cfg.lang || "ar",
-      [o.customer_name || "", product, fmtPhone(o.delivery_driver_phone), o.delivery_tracking_number], []);
+    const name = o.customer_name || "", drv = fmtPhone(o.delivery_driver_phone ?? ""), trk = o.delivery_tracking_number;
+    const params = k.kind === "out" ? [name, product, drv, trk]
+      : k.kind === "unreachable" ? [name, product, drv, trk]
+      : k.kind === "confirmed" ? [name, product, String(Math.round(Number(o.total_amount_mad || 0))), drv, trk]
+      : [name, product, k.place ?? "", trk];
+    const res = await sendWhatsAppTemplate(creds, toMeta(o.customer_phone), tplName(k.kind), cfg.lang || "ar", params, []);
     await db.from("whatsapp_message_log").insert({ order_id: o.id, phone: toMeta(o.customer_phone), message_type: "delivery_template", status: res.ok ? "sent" : "failed", error: res.error ?? null });
-    await db.from("orders").update({ metadata: { ...meta, wa_delivery_notice: { at: new Date().toISOString(), status: res.ok ? "sent" : "failed", error: res.error ?? null } } }).eq("id", o.id);
+    await db.from("orders").update({ metadata: { ...meta, wa_dn: { ...stamp, [k.kind]: { at: new Date().toISOString(), status: res.ok ? "sent" : "failed", error: res.error ?? null } } } }).eq("id", o.id);
     if (res.ok) sent++; else failed++;
     await new Promise((r) => setTimeout(r, 400));
   }
