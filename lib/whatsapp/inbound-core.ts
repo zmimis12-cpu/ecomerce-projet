@@ -30,6 +30,7 @@ const norm = (s: string) => s.replace(/[\u064B-\u065F\u0640]/g, "").replace(/\s+
 const TXT_CONFIRM = norm("تأكيد الطلب");
 const TXT_EDIT = norm("تعديل الطلب");
 const TXT_REFUSE = norm("رفض الطلب");
+const TXT_CANCEL = norm("إلغاء الطلب");
 
 export function payloadFor(kind: "confirm" | "edit" | "refuse", orderId: string): string {
   return `hz:${kind === "confirm" ? "c" : kind === "edit" ? "e" : "r"}:${orderId}`;
@@ -44,7 +45,7 @@ function parseButton(payload: string, text: string): { kind: ButtonKind; orderId
   const t = norm(text);
   if (t === TXT_CONFIRM) return { kind: "confirm", orderId: null };
   if (t === TXT_EDIT) return { kind: "edit", orderId: null };
-  if (t === TXT_REFUSE) return { kind: "refuse", orderId: null };
+  if (t === TXT_REFUSE || t === TXT_CANCEL) return { kind: "refuse", orderId: null };
   return { kind: "unknown", orderId: null };
 }
 
