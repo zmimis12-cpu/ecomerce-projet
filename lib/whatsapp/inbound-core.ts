@@ -5,7 +5,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type ButtonKind = "confirm" | "edit" | "refuse" | "unknown";
+export type ButtonKind = "confirm" | "edit" | "refuse" | "cart_yes" | "cart_no" | "unknown";
 
 export interface ButtonEvent {
   wamid: string;          // id du message entrant (clé d'anti-doublon)
@@ -37,10 +37,10 @@ export function payloadFor(kind: "confirm" | "edit" | "refuse", orderId: string)
 }
 
 function parseButton(payload: string, text: string): { kind: ButtonKind; orderId: string | null } {
-  const m = /^hz:([cer]):(.+)$/.exec(payload.trim());
+  const m = /^hz:([ceran]):(.+)$/.exec(payload.trim());
   if (m) {
     const id = m[2].trim();
-    return { kind: m[1] === "c" ? "confirm" : m[1] === "r" ? "refuse" : "edit", orderId: UUID.test(id) ? id.toLowerCase() : null };
+    return { kind: m[1] === "c" ? "confirm" : m[1] === "r" ? "refuse" : m[1] === "a" ? "cart_yes" : m[1] === "n" ? "cart_no" : "edit", orderId: UUID.test(id) ? id.toLowerCase() : null };
   }
   const t = norm(text);
   if (t === TXT_CONFIRM) return { kind: "confirm", orderId: null };
@@ -73,6 +73,22 @@ export function extractButtonEvents(body: unknown): ButtonEvent[] {
         const p = parseButton(payload, text);
         out.push({ wamid: m.id, from: String(m.from).replace(/\D/g, ""), kind: p.kind, orderId: p.orderId, text, ts: Number(m.timestamp) || 0 });
       }
+    }
+  }
+  return out;
+}
+
+/** Messages TEXTE entrants (réponse libre du client, ex. la ville demandée pour un panier abandonné). */
+export function extractTextEvents(body: unknown): { wamid: string; from: string; text: string }[] {
+  const out: { wamid: string; from: string; text: string }[] = [];
+  const entries = (body as { entry?: unknown[] } | null)?.entry;
+  if (!Array.isArray(entries)) return out;
+  for (const e of entries) for (const c of ((e as { changes?: unknown[] })?.changes ?? []) as unknown[]) {
+    const msgs = (c as { value?: { messages?: unknown[] } })?.value?.messages;
+    if (!Array.isArray(msgs)) continue;
+    for (const raw of msgs) {
+      const m = raw as { id?: string; from?: string; type?: string; text?: { body?: string } };
+      if (m?.id && m.from && m.type === "text" && m.text?.body) out.push({ wamid: m.id, from: String(m.from).replace(/\D/g, ""), text: String(m.text.body).trim().slice(0, 200) });
     }
   }
   return out;

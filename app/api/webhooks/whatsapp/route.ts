@@ -7,7 +7,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { extractButtonEvents, verifyMetaSignature } from "@/lib/whatsapp/inbound-core";
+import { extractButtonEvents, extractTextEvents, verifyMetaSignature } from "@/lib/whatsapp/inbound-core";
 import { processButtonEvent } from "@/lib/whatsapp/inbound";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,12 @@ export async function POST(req: NextRequest) {
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ ok: true }, { status: 200 }); }
   const events = extractButtonEvents(body);
   try {
-    for (const ev of events) await processButtonEvent(ev);
+    const { processCartEvent, processCityText } = await import("@/lib/whatsapp/abandoned-wa");
+    for (const ev of events) {
+      if (ev.kind === "cart_yes" || ev.kind === "cart_no") await processCartEvent(ev);
+      else await processButtonEvent(ev);
+    }
+    for (const t of extractTextEvents(body)) await processCityText(t); // réponse « ville » d'un panier abandonné
   } catch (e) {
     console.error("[whatsapp-webhook]", e);
     return NextResponse.json({ ok: false }, { status: 500 }); // Meta réessaiera (l'anti-doublon protège)
