@@ -10,13 +10,14 @@ import { sendWhatsAppTemplate, type MetaCreds } from "@/lib/whatsapp/meta-client
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabaseAdmin as any;
 
-type Kind = "out" | "unreachable" | "confirmed" | "status";
+type Kind = "out" | "unreachable" | "confirmed" | "status" | "postponed" | "callback";
 interface Cfg { enabled?: boolean; template?: string; lang?: string; requireConsent?: boolean; kinds?: Kind[]; templates?: Partial<Record<Kind, string>> }
 
-const DEFAULT_TPL: Record<Kind, string> = { out: "hz_out_for_delivery_ar", unreachable: "hz_delivery_unreachable_ar", confirmed: "hz_delivery_confirmed_ar", status: "hz_delivery_status_ar" };
+const DEFAULT_TPL: Record<Kind, string> = { out: "hz_out_for_delivery_ar", unreachable: "hz_delivery_unreachable_ar", confirmed: "hz_delivery_confirmed_ar", status: "hz_delivery_status_ar", postponed: "hz_delivery_postponed_ar", callback: "hz_delivery_callback_ar" };
 // « Où est le colis » : seulement les étapes d'acheminement (les statuts bloquants passent par le call center).
 const PLACE_AR: { re: RegExp; text: string }[] = [
   { re: /^re[çc]u/i, text: "تسلمو الطلب ديالك فمركز الشركة وجاري التحضير للتوزيع" },
+  { re: /collected|cr[ée]{1,2} chez speedaf/i, text: "شركة التوصيل تسلمات الطلب ديالك وجاري توصيلو" },
   { re: /hub/i, text: "وصل لمركز التوزيع ديال مدينتك" },
   { re: /programm/i, text: "الطلب ديالك مبرمج للتوصيل" },
 ];
@@ -30,6 +31,8 @@ export function deliveryKind(ext: string | null | undefined): { kind: Kind; plac
   if (/injoignable/i.test(s)) return { kind: "unreachable" };
   if (/confirm[ée] par livreur/i.test(s)) return { kind: "confirmed" };
   if (/en cours de livraison/i.test(s)) return { kind: "out" };
+  if (/report[ée]e/i.test(s)) return { kind: "postponed" };
+  if (/rappel en cours/i.test(s)) return { kind: "callback" };
   const pl = PLACE_AR.find((x) => x.re.test(s));
   return pl ? { kind: "status", place: pl.text } : null;
 }
@@ -67,8 +70,7 @@ export async function notifyOutForDelivery(): Promise<{ enabled: boolean; sent: 
     const { data: items } = await db.from("order_items").select("product_name").eq("order_id", o.id).limit(1);
     const product = (items?.[0]?.product_name as string) || "الطلب";
     const name = o.customer_name || "", drv = fmtPhone(o.delivery_driver_phone ?? ""), trk = o.delivery_tracking_number;
-    const params = k.kind === "out" ? [name, product, drv, trk]
-      : k.kind === "unreachable" ? [name, product, drv, trk]
+    const params = k.kind === "out" || k.kind === "unreachable" || k.kind === "postponed" || k.kind === "callback" ? [name, product, drv, trk]
       : k.kind === "confirmed" ? [name, product, String(Math.round(Number(o.total_amount_mad || 0))), drv, trk]
       : [name, product, k.place ?? "", trk];
     const res = await sendWhatsAppTemplate(creds, toMeta(o.customer_phone), tplName(k.kind), cfg.lang || "ar", params, []);
