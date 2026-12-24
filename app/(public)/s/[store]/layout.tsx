@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DM_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { DM_Sans, IBM_Plex_Sans_Arabic, Cormorant_Garamond } from "next/font/google";
 import { getStore, base } from "@/lib/stores/config";
 import { T } from "@/lib/stores/i18n";
 import { StorePixel } from "@/components/stores/store-pixel";
 
 export const revalidate = 300;
 const dm = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--st-dm", display: "swap" });
+const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600"], variable: "--st-serif", display: "swap" });
 const ar = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600"], variable: "--st-ar", display: "swap" });
 
 export async function generateMetadata({ params }: { params: Promise<{ store: string }> }): Promise<Metadata> {
@@ -26,12 +27,12 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const waHref = wa ? `https://wa.me/${wa.startsWith("0") ? `212${wa.slice(1)}` : wa}` : "";
   const nav = [[t.home, b || "/"], [t.watches, `${b}/montres`], ...(s.collections.length ? [[t.collections, `${b}/#collections`]] : []), ...(s.story ? [[t.story, `${b}/#story`]] : [])] as [string, string][];
   return (
-    <div className={`st ${s.lang === "fr" ? "st-fr" : ""} ${dm.variable} ${ar.variable}`} dir={s.lang === "ar" ? "rtl" : "ltr"} lang={s.lang}
+    <div className={`st ${s.lang === "fr" ? "st-fr" : ""} ${dm.variable} ${ar.variable} ${serif.variable}`} dir={s.lang === "ar" ? "rtl" : "ltr"} lang={s.lang}
       style={{ ["--bg" as string]: s.theme.bg, ["--fg" as string]: s.theme.fg, ["--ac" as string]: s.theme.accent, ["--mu" as string]: s.theme.muted, ["--ln" as string]: s.theme.line }}>
       <style>{CSS}</style>
       <div className="st-ann">{s.announcement || `${s.deliveryNote} · ${s.paymentNote}`}</div>
       <header className="st-h">
-        <Link href={b || "/"} className="st-brand" aria-label={s.name}>{s.logo ? <img src={s.logo} alt={s.name} height={26} /> : s.name}</Link>
+        <Link href={b || "/"} className="st-brand" aria-label={s.name}>{s.logo ? <img src={s.logo} alt={s.name} height={26} /> : <><svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true" style={{flex:"none"}}><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" strokeWidth="7.5"/><rect x="46.5" y="14" width="7" height="13" rx="1.5" fill="currentColor"/><rect x="46.5" y="73" width="7" height="13" rx="1.5" fill="currentColor"/><rect x="14" y="46.5" width="13" height="7" rx="1.5" fill="currentColor"/><rect x="73" y="46.5" width="13" height="7" rx="1.5" fill="currentColor"/><line x1="50" y1="50" x2="25" y2="33.5" stroke="#B59B5E" strokeWidth="7.5" strokeLinecap="round"/><line x1="50" y1="50" x2="77.5" y2="29.5" stroke="#B59B5E" strokeWidth="7.5" strokeLinecap="round"/><circle cx="50" cy="50" r="8" fill="#B59B5E"/></svg><span>{s.name}</span></>}</Link>
         <nav className="st-nav" aria-label="main">{nav.map(([l, h]) => <Link key={h} href={h}>{l}</Link>)}{waHref && <a href={waHref} rel="noopener">{t.contact}</a>}</nav>
         <details className="st-menu"><summary aria-label="menu"><span /><span /></summary>
           <div>{nav.map(([l, h]) => <Link key={h} href={h}>{l}</Link>)}{waHref && <a href={waHref} rel="noopener">{t.contact}</a>}</div></details>
@@ -39,7 +40,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
       <main>{children}</main>
       <footer className="st-f">
         <div className="st-w st-fg">
-          <div><div className="st-brand">{s.name}</div><p>{s.tagline}</p></div>
+          <div><div className="st-brand">{s.logo ? s.name : <><svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true" style={{flex:"none"}}><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" strokeWidth="7.5"/><rect x="46.5" y="14" width="7" height="13" rx="1.5" fill="currentColor"/><rect x="46.5" y="73" width="7" height="13" rx="1.5" fill="currentColor"/><rect x="14" y="46.5" width="13" height="7" rx="1.5" fill="currentColor"/><rect x="73" y="46.5" width="13" height="7" rx="1.5" fill="currentColor"/><line x1="50" y1="50" x2="25" y2="33.5" stroke="#B59B5E" strokeWidth="7.5" strokeLinecap="round"/><line x1="50" y1="50" x2="77.5" y2="29.5" stroke="#B59B5E" strokeWidth="7.5" strokeLinecap="round"/><circle cx="50" cy="50" r="8" fill="#B59B5E"/></svg><span>{s.name}</span></>}</div><p>{s.tagline}</p></div>
           <div><h4>{t.help}</h4><p>{s.deliveryNote}</p><p>{s.paymentNote}</p>{waHref && <p><a href={waHref} rel="noopener">{t.whatsapp}</a></p>}</div>
           <div><h4>{t.shop}</h4><p><Link href={`${b}/montres`}>{t.allWatches}</Link></p>{s.collections.map((c) => <p key={c.slug}><Link href={`${b}/montres?c=${c.slug}`}>{c.name}</Link></p>)}</div>
           {s.legal.length > 0 && <div><h4>{t.legal}</h4>{s.legal.map((l) => <p key={l.slug}><Link href={`${b}/infos/${l.slug}`}>{l.title}</Link></p>)}</div>}
@@ -54,9 +55,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
 const CSS = `
 .st{--r:14px;background:var(--bg);color:var(--fg);font-family:var(--st-dm),var(--st-ar),system-ui,sans-serif;min-height:100vh;line-height:1.6;font-size:16px;-webkit-text-size-adjust:100%}
 .st *{box-sizing:border-box}.st a{color:inherit;text-decoration:none}.st img{display:block;max-width:100%}
-.st-ann{background:var(--ac);color:#fff;text-align:center;font-size:13px;padding:8px 16px;font-weight:500}
+.st-ann{background:#0F0F11;color:#CBB47B;text-align:center;font-size:13px;padding:8px 16px;font-weight:500}
 .st-h{background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px max(20px,calc((100vw - 1240px)/2));position:sticky;top:0;z-index:30}
-.st-brand{font-size:18px;letter-spacing:.32em;text-transform:uppercase;font-weight:500}
+.st-brand{display:inline-flex;align-items:center;gap:10px;font-size:18px;letter-spacing:.32em;text-transform:uppercase;font-weight:500}
 .st-nav{display:none;gap:34px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#d4d4d8}
 .st-nav a:hover{color:#fff}
 .st-menu{position:relative}.st-menu summary{list-style:none;cursor:pointer;width:40px;height:40px;display:flex;flex-direction:column;justify-content:center;gap:7px;align-items:flex-end}
@@ -70,11 +71,11 @@ const CSS = `
 .st-hero-g{display:grid;gap:28px;padding:44px 20px 56px;max-width:1240px;margin:0 auto}
 @media(min-width:900px){.st-hero-g{grid-template-columns:1.1fr 1fr;align-items:center;padding:84px 20px 96px}}
 .st-hero .st-eye{color:#a1a1aa;margin-bottom:18px}
-.st-h1{font-weight:500;font-size:clamp(54px,13vw,132px);line-height:.9;margin:0 0 22px}
+.st-h1{font-family:var(--st-serif),var(--st-dm),var(--st-ar),serif;font-weight:500;font-size:clamp(54px,13vw,132px);line-height:.9;margin:0 0 22px}
 .st-fr .st-h1{letter-spacing:-.05em}
 .st-hero p.st-lead{color:#c4c4cc;max-width:460px;font-size:18px;margin:0 0 30px}
 .st-btns{display:flex;flex-wrap:wrap;gap:12px}
-.st-btn{display:inline-flex;align-items:center;gap:10px;background:var(--ac);color:#fff!important;border-radius:999px;padding:15px 30px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;border:1px solid var(--ac);transition:filter .2s}
+.st-btn{display:inline-flex;align-items:center;gap:10px;background:var(--ac);color:#0F0F11!important;border-radius:999px;padding:15px 30px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;border:1px solid var(--ac);transition:filter .2s}
 .st-btn:hover{filter:brightness(1.12)}.st-btn.o{background:transparent;border-color:#52525b}.st-btn.d{background:var(--fg);border-color:var(--fg)}
 .st-fan{position:relative;height:360px;max-width:520px;width:100%;margin:0 auto}
 @media(min-width:900px){.st-fan{height:520px}}
@@ -132,7 +133,7 @@ const CSS = `
 .st-order form{font-family:inherit}
 .st-order input,.st-order select{border-radius:14px!important;border:1px solid var(--ln)!important;background:#fff!important;box-shadow:none!important;color:var(--fg)!important;font-family:inherit!important;min-height:52px}
 .st-order input:focus,.st-order select:focus{border-color:var(--ac)!important;outline:none}
-.st-order .sp-submit{background:var(--ac)!important;border:0!important;border-radius:999px!important;box-shadow:none!important;animation:none!important;font-family:inherit!important}
+.st-order .sp-submit{background:#0F0F11!important;border:0!important;border-radius:999px!important;box-shadow:none!important;animation:none!important;font-family:inherit!important}
 .st-order .sp-submit *{color:#fff!important;text-shadow:none!important;font-family:inherit!important}
 .st-order p{font-family:inherit!important}
 .st-leg{max-width:760px;margin:0 auto;padding:56px 20px 0}.st-leg h1{font-size:clamp(30px,5vw,44px);font-weight:500;margin:0 0 20px}.st-leg p{color:#3f3f46;white-space:pre-line}
