@@ -54,6 +54,33 @@ function withAb(res: NextResponse, request: NextRequest) {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const host = request.headers.get("host") ?? "";
+
+  // ── Boutiques indépendantes (marques) : STORE_HOSTS="domaine:slug,…" ───────────────────────────
+  // /  → /s/<slug> ; /montres… → /s/<slug>/montres… ; admin / API privée / pages Hajtek = 404 sur ces domaines
+  const storeSlug = (() => {
+    const h = host.toLowerCase().replace(/:\d+$/, "");
+    for (const pair of (process.env.STORE_HOSTS ?? "").split(",")) {
+      const [d, s] = pair.split(":").map((x) => x.trim().toLowerCase());
+      if (d && s && d === h) return s;
+    }
+    return null;
+  })();
+  if (storeSlug) {
+    const asset = pathname.startsWith("/_next/") || pathname.startsWith("/media/") || pathname.startsWith("/api/public/") || /\.(ico|png|jpg|jpeg|gif|svg|webp|css|js|woff2?|txt|xml)$/.test(pathname);
+    if (!asset && pathname !== "/" && !pathname.startsWith("/montres")) return new NextResponse(null, { status: 404 });
+    if (!asset) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/s/${storeSlug}${pathname === "/" ? "" : pathname}`;
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set("x-pathname", url.pathname);
+      requestHeaders.set("x-store", storeSlug);
+      const res = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+      res.headers.set("X-Content-Type-Options", "nosniff");
+      res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      return res;
+    }
+    return NextResponse.next();
+  }
   const isPublicDomain = PUBLIC_DOMAIN.length > 0 && (host === PUBLIC_DOMAIN || host === `www.${PUBLIC_DOMAIN}`);
 
   // ── Public domain (hajtek.ma) ───────────────────────────────────────────────
@@ -113,7 +140,7 @@ export async function middleware(request: NextRequest) {
 
   // ── Public routes on admin domain — bypass entirely, no Supabase call ───────
   if (
-    pathname.startsWith("/lp/") || pathname === "/lp" || pathname.startsWith("/p/") || pathname.startsWith("/lp-classic/") ||
+    pathname.startsWith("/lp/") || pathname === "/lp" || pathname.startsWith("/s/") || pathname.startsWith("/p/") || pathname.startsWith("/lp-classic/") ||
     pathname === "/confidentialite" || pathname === "/suppression-donnees" ||
     pathname.startsWith("/api/public/") ||
     pathname.startsWith("/api/webhooks/")

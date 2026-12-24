@@ -16,6 +16,7 @@ import { checkRateLimit, recordRequest, getClientIp, hashIp } from "@/lib/public
 import { findAvailableAgent } from "@/lib/orders/auto-assign";
 import { getBumpConfig } from "@/lib/store/catalog";
 import { codForCarrier } from "@/lib/delivery/cod-round";
+import { storeSlugForHost } from "@/lib/stores/config";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -159,6 +160,9 @@ export async function POST(request: NextRequest) {
       : Promise.resolve({ data: null }),
   ]);
   const creativeId = (creativeRes.data as { id: string } | null)?.id ?? null;
+
+  // Boutique d'origine : déduite côté serveur (host, ou chemin /s/<slug> du referer en prévisualisation) — jamais du client
+  const storeForOrder = storeSlugForHost(request.headers.get("host")) ?? /\/s\/([a-z0-9-]{2,40})(?:\/|$|\?)/.exec(request.headers.get("referer") ?? "")?.[1] ?? null;
 
   // Leads du formulaire instantané Meta (synchro serveur) : même IP serveur → pas de limite
   const internalCall = !!process.env.CRON_SECRET && request.headers.get("x-hz-internal") === process.env.CRON_SECRET;
@@ -361,6 +365,7 @@ export async function POST(request: NextRequest) {
               .map(([k, v]) => [k, String(v).slice(0, 200)]))
           : {}),
         ...(isDuplicate && dupReason ? { dup_reason: dupReason } : {}),
+        ...(storeForOrder ? { store: storeForOrder } : {}),
         ...(body.wa_consent === true ? { wa_consent: { at: new Date().toISOString(), v: 1 } } : {}),
       },
     } as never)
