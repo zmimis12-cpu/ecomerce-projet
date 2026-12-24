@@ -8,8 +8,10 @@ import { normalizeOffers } from "@/lib/landing-pages/offers";
 import { getLpDesignFor } from "@/lib/store/lp-design";
 import { viaCdn } from "@/lib/media";
 import type { LPSection } from "@/lib/templates";
-import { getStore } from "@/lib/stores/config";
+import { getStore, base } from "@/lib/stores/config";
 import { StorePixel } from "@/components/stores/store-pixel";
+import { getMtCatalog } from "@/lib/stores/mt-catalog";
+import { MtProduct } from "@/components/montreliya/mt-product";
 
 export const revalidate = 300;
 
@@ -26,6 +28,17 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function WatchPage({ params }: P) {
   const { store, slug } = await params;
   const s = await getStore(store);
+  if (s && s.design !== "classic") {
+    const cat = await getMtCatalog(s);
+    const mp = cat.products.find((x) => x.slug === slug);
+    if (!mp) notFound();
+    return (
+      <>
+        {!mp.demo && <StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} content={{ id: mp.id, name: mp.name, value: mp.priceMad }} />}
+        <MtProduct product={mp} b={base(s)} pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} />
+      </>
+    );
+  }
   if (!s || !s.products.includes(slug)) notFound();
 
   const [{ data: lpRaw }, pageRaw, dg, d] = await Promise.all([

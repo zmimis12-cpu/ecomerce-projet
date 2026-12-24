@@ -8,5 +8,6 @@ export default async function Legal({ params }: { params: Promise<{ store: strin
   const s = await getStore(store);
   const l = s?.legal.find((x) => x.slug === page);
   if (!s || !l) notFound();
+  if (s.design !== "classic") return <article className="mt-p"><h1>{l.title}</h1><p>{l.body}</p></article>;
   return <article className="st-leg"><h1>{l.title}</h1><p>{l.body}</p></article>;
 }

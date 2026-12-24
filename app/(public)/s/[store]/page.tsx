@@ -4,6 +4,8 @@ import { getStore, base } from "@/lib/stores/config";
 import { getStoreProductCards } from "@/lib/stores/products";
 import { T } from "@/lib/stores/i18n";
 import { ProductCard } from "@/components/stores/store-ui";
+import { getMtCatalog } from "@/lib/stores/mt-catalog";
+import { MtHome } from "@/components/montreliya/mt-home";
 
 export const revalidate = 300;
 
@@ -11,6 +13,7 @@ export default async function StoreHome({ params }: { params: Promise<{ store: s
   const s = await getStore((await params).store);
   if (!s) notFound();
   const b = base(s), t = T[s.lang];
+  if (s.design !== "classic") { const cat = await getMtCatalog(s); return <MtHome products={cat.products} b={b} demo={cat.demo} hero={s.heroImage} heroText={s.heroText} />; }
   const items = await getStoreProductCards(s.products, s.collections);
   const fan = items.filter((p) => p.image).slice(0, 3);
   const featured = items.find((p) => p.slug === s.featured) ?? null;

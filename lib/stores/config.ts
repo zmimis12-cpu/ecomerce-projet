@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export interface StoreConfig {
   slug: string;
+  /** "mt" = design MONTRELIYA (fourni), "classic" = design générique */
+  design?: "mt" | "classic";
   name: string;
   tagline: string;
   /** false = noindex, pas de domaine public (prévisualisation seulement) */
@@ -42,6 +44,7 @@ export interface StoreConfig {
 
 export const DEFAULT_STORE: StoreConfig = {
   slug: "watch",
+  design: "mt",
   name: "MONTRELIYA",
   tagline: "Montres",
   live: false,
@@ -50,11 +53,17 @@ export const DEFAULT_STORE: StoreConfig = {
   products: [],
   lang: "fr", specs: [], marquee: [],
   collections: [{ slug: "homme", name: "Homme", products: [] }, { slug: "femme", name: "Femme", products: [] }, { slug: "couple", name: "Couple", products: [] }],
-  commitments: [], faq: [], legal: [],
+  commitments: [], faq: [],
+  legal: [
+    { slug: "faq", title: "Questions fréquentes", body: "Comment fonctionne le paiement ?\nLe paiement se fait en espèces à la livraison (COD), directement au livreur.\n\nFaut-il créer un compte pour commander ?\nNon, la commande se fait directement depuis la fiche produit." },
+    { slug: "livraison", title: "Livraison & Retours", body: "Livraison partout au Maroc, paiement à la livraison.\nLes délais, tarifs et conditions de retour seront précisés par notre équipe lors de la confirmation de votre commande par téléphone." },
+    { slug: "contact", title: "Contact", body: "Pour toute question sur votre commande, contactez-nous sur WhatsApp ou répondez à l'appel de confirmation de notre équipe." },
+    { slug: "confidentialite", title: "Politique de confidentialité", body: "Les informations saisies lors d'une commande (nom, téléphone, ville, adresse) sont utilisées uniquement pour traiter et livrer votre commande et vous contacter à ce sujet. Elles ne sont pas revendues." },
+    { slug: "cgv", title: "Conditions générales de vente", body: "Les commandes sont confirmées par téléphone puis livrées au Maroc avec paiement en espèces à la réception. Les conditions détaillées (délais, retours, garantie) seront publiées avec le catalogue définitif." },
+  ],
   eyebrow: "Collection 2026 · Maroc",
   heroTitle: "L'élégance horlogère, accessible au quotidien.",
   heroText: "Des montres sélectionnées pour homme, femme et couple. Commandez en 30 secondes et payez à la livraison.",
-  announcement: "Livraison partout au Maroc · Paiement à la livraison (COD)",
   deliveryNote: "Livraison partout au Maroc",
   paymentNote: "Paiement à la livraison",
 };

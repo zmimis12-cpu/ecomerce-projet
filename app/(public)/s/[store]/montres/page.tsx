@@ -4,6 +4,9 @@ import { getStore, base } from "@/lib/stores/config";
 import { getStoreProductCards } from "@/lib/stores/products";
 import { T } from "@/lib/stores/i18n";
 import { ProductCard, FilterPills } from "@/components/stores/store-ui";
+import { Suspense } from "react";
+import { getMtCatalog } from "@/lib/stores/mt-catalog";
+import { MtCollection } from "@/components/montreliya/mt-collection";
 
 export const metadata: Metadata = { title: "Collection" };
 
@@ -12,6 +15,7 @@ export default async function Catalogue({ params, searchParams }: { params: Prom
   if (!s) notFound();
   const c = (await searchParams).c;
   const b = base(s), t = T[s.lang];
+  if (s.design !== "classic") { const cat = await getMtCatalog(s); return <Suspense><MtCollection products={cat.products} b={b} /></Suspense>; }
   const all = await getStoreProductCards(s.products, s.collections);
   const col = s.collections.find((x) => x.slug === c);
   const items = col ? all.filter((p) => col.products.includes(p.slug)) : all;
