@@ -74,5 +74,13 @@ const CSS = `
 .st-spec ul{list-style:none;padding:0;margin:0}.st-spec li{padding:9px 0;border-bottom:1px solid var(--ln);font-size:15px}
 .st-order{margin-top:36px;padding-top:28px;border-top:1px solid var(--fg)}.st-order h2{font-family:var(--st-serif),serif;font-weight:500;font-size:24px;margin:0 0 4px}
 .st-faq details{border-bottom:1px solid var(--ln);padding:14px 0}.st-faq summary{cursor:pointer;font-weight:500}.st-faq p{margin:8px 0 0;color:var(--mu)}
+/* Formulaire COD (composant GestionPro) habillé dans le style de la marque : angles droits, filets, bouton encre */
+.st-order form{font-family:var(--st-sans),system-ui,sans-serif}
+.st-order input,.st-order select{border-radius:var(--r)!important;border:1px solid var(--ln)!important;background:transparent!important;box-shadow:none!important;color:var(--fg)!important;font-family:inherit!important;min-height:50px}
+.st-order input:focus,.st-order select:focus{border-color:var(--fg)!important;outline:none}
+.st-order .sp-submit{background:var(--fg)!important;border:1px solid var(--fg)!important;border-radius:var(--r)!important;box-shadow:none!important;animation:none!important;font-family:inherit!important}
+.st-order .sp-submit *{color:var(--bg)!important;text-shadow:none!important;font-family:inherit!important;letter-spacing:.02em}
+.st-order p{font-family:inherit!important}
+.st-num{direction:ltr;unicode-bidi:isolate;display:inline-block}
 @media(prefers-reduced-motion:reduce){.st *{transition:none!important}}
 `;

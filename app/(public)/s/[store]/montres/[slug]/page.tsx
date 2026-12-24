@@ -60,7 +60,7 @@ export default async function WatchPage({ params }: P) {
       </div>
       <div className="st-info">
         <h1>{title}</h1>
-        <p className="st-price">{price} DH</p>
+        <p className="st-price"><span className="st-num">{price} DH</span></p>
         {page.subtitle && <p className="st-sub">{page.subtitle}</p>}
         <p className="st-sub">{s.paymentNote} · {s.deliveryNote}</p>
         <div className="st-order" id="order">

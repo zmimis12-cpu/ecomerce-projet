@@ -20,7 +20,7 @@ export default async function Catalogue({ params }: { params: Promise<{ store: s
           {items.map((p, i) => (
             <Link key={p.slug} href={`${b}/montres/${p.slug}`} className="st-card">
               {p.image && <img src={p.image} alt={p.name} width={480} height={600} loading={i < 2 ? "eager" : "lazy"} />}
-              <h3>{p.name}</h3><p>{p.price} DH</p>
+              <h3>{p.name}</h3><p><span className="st-num">{p.price} DH</span></p>
             </Link>
           ))}
         </div>

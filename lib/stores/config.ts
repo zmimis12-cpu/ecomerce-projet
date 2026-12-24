@@ -40,6 +40,10 @@ let cache: { at: number; list: StoreConfig[] } | null = null;
 
 export async function getStores(): Promise<StoreConfig[]> {
   if (cache && Date.now() - cache.at < 300_000) return cache.list;
+  // Aperçu LOCAL uniquement (jamais défini sur Vercel) : STORE_PREVIEW_JSON remplace la config
+  if (process.env.STORE_PREVIEW_JSON && process.env.NODE_ENV !== "development" && process.env.VERCEL !== "1") {
+    try { const raw = JSON.parse(process.env.STORE_PREVIEW_JSON) as Partial<StoreConfig>[]; return raw.map((x) => ({ ...DEFAULT_STORE, ...x, theme: { ...DEFAULT_STORE.theme, ...(x.theme ?? {}) } })); } catch { /* ignore */ }
+  }
   let list: StoreConfig[] = [];
   try {
     const { data } = await supabaseAdmin.from("app_settings").select("value").eq("key", "stores").maybeSingle();
