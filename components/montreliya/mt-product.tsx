@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { MOROCCAN_CITIES, type Product } from "./demo-catalog";
+import { type Product } from "./demo-catalog";
 import { formatMad, isValidMoroccanPhone } from "./format";
 import { useMt } from "./mt-shell";
 
@@ -19,7 +19,7 @@ export function MtProduct({ product, b, pixelId, tiktokPixelId }: { product: Pro
   const [qty, setQty] = useState(1);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [city, setCity] = useState("Casablanca");
+  const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,6 +32,7 @@ export function MtProduct({ product, b, pixelId, tiktokPixelId }: { product: Pro
     e.preventDefault();
     if (demo) { setFormError("Ce produit est une démonstration : la commande n'est pas disponible."); return; }
     if (!fullName.trim() || !address.trim()) { setFormError("Veuillez renseigner votre nom complet et votre adresse."); return; }
+    if (city.trim().length < 2) { setFormError("Veuillez écrire votre ville."); return; }
     if (!isValidMoroccanPhone(phone)) { setFormError("Veuillez saisir un numéro marocain valide (ex: 06 12 34 56 78)."); return; }
     setFormError(""); setBusy(true);
     try {
@@ -42,7 +43,7 @@ export function MtProduct({ product, b, pixelId, tiktokPixelId }: { product: Pro
       const res = await fetch("/api/public/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customer_name: fullName.trim(), customer_phone: phone.trim(), customer_city: city, customer_address: address.trim(),
+          customer_name: fullName.trim(), customer_phone: phone.trim(), customer_city: city.trim(), customer_address: address.trim(),
           quantity: qty, product_id: product.id, product_slug: product.slug, wa_consent: true,
           variants: product.groupName && variant ? [{ [product.groupName]: variant.label }] : undefined,
           meta_pixel_id: pixelId ?? null, meta_fbp: getCookie("_fbp"), meta_fbc: getCookie("_fbc"),
@@ -116,9 +117,7 @@ export function MtProduct({ product, b, pixelId, tiktokPixelId }: { product: Pro
             {formError && <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-2">{formError}</p>}
             <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full border border-[#E4DFD5] px-3 py-2.5 text-sm" placeholder="Nom complet *" />
             <input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border border-[#E4DFD5] px-3 py-2.5 text-sm" placeholder="Téléphone marocain (06 XX XX XX XX) *" />
-            <select value={city} onChange={(e) => setCity(e.target.value)} className="w-full border border-[#E4DFD5] px-3 py-2.5 text-sm bg-white">
-              {MOROCCAN_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <input required value={city} onChange={(e) => setCity(e.target.value)} className="w-full border border-[#E4DFD5] px-3 py-2.5 text-sm" placeholder="Ville *" autoComplete="address-level2" />
             <input required value={address} onChange={(e) => setAddress(e.target.value)} className="w-full border border-[#E4DFD5] px-3 py-2.5 text-sm" placeholder="Adresse de livraison *" />
             <div className="flex items-center justify-between text-sm">
               <span>Quantité</span>
