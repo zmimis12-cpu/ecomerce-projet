@@ -20,6 +20,22 @@ export interface StoreConfig {
   tiktokPixelId?: string;
   /** slugs de landing_pages (produits) vendus dans cette boutique, dans l'ordre */
   products: string[];
+  /** Langue de l'interface : ar (RTL) ou fr (LTR) */
+  lang: "ar" | "fr";
+  /** Bandeau du haut (vide = livraison · paiement) */
+  announcement?: string;
+  eyebrow?: string;
+  heroCta2?: string;
+  /** Tuiles de caractéristiques vérifiées (ex. {v:"2 ans", l:"Garantie"}) — masquées si vide */
+  specs: { v: string; l: string }[];
+  /** Mots du bandeau défilant (vide = masqué) */
+  marquee: string[];
+  collections: { slug: string; name: string; text?: string; image?: string; products: string[] }[];
+  featured?: string;
+  commitments: { t: string; d: string }[];
+  story?: string;
+  faq: { q: string; a: string }[];
+  legal: { slug: string; title: string; body: string }[];
   deliveryNote: string;
   paymentNote: string;
 }
@@ -30,8 +46,9 @@ export const DEFAULT_STORE: StoreConfig = {
   tagline: "Montres",
   live: false,
   domains: [],
-  theme: { bg: "#f6f3ee", fg: "#161513", accent: "#7a5c2e", muted: "#6b6760", line: "#d9d3c7" },
+  theme: { bg: "#ffffff", fg: "#0a0a0a", accent: "#5457f5", muted: "#6f6f78", line: "#e6e6ea" },
   products: [],
+  lang: "ar", specs: [], marquee: [], collections: [], commitments: [], faq: [], legal: [],
   deliveryNote: "التوصيل لجميع مدن المغرب",
   paymentNote: "الدفع عند الاستلام",
 };
@@ -52,6 +69,8 @@ export async function getStores(): Promise<StoreConfig[]> {
       list = (raw as Partial<StoreConfig>[]).filter((s) => s && typeof s.slug === "string").map((s) => ({
         ...DEFAULT_STORE, ...s, theme: { ...DEFAULT_STORE.theme, ...(s.theme ?? {}) },
         domains: Array.isArray(s.domains) ? s.domains : [], products: Array.isArray(s.products) ? s.products : [],
+        specs: Array.isArray(s.specs) ? s.specs : [], marquee: Array.isArray(s.marquee) ? s.marquee : [], collections: Array.isArray(s.collections) ? s.collections : [],
+        commitments: Array.isArray(s.commitments) ? s.commitments : [], faq: Array.isArray(s.faq) ? s.faq : [], legal: Array.isArray(s.legal) ? s.legal : [],
       }));
     }
   } catch { /* garde le cache précédent si la base répond mal */ if (cache) return cache.list; }

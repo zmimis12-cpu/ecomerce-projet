@@ -67,7 +67,7 @@ export async function middleware(request: NextRequest) {
   })();
   if (storeSlug) {
     const asset = pathname.startsWith("/_next/") || pathname.startsWith("/media/") || pathname.startsWith("/api/public/") || /\.(ico|png|jpg|jpeg|gif|svg|webp|css|js|woff2?|txt|xml)$/.test(pathname);
-    if (!asset && pathname !== "/" && !pathname.startsWith("/montres")) return new NextResponse(null, { status: 404 });
+    if (!asset && pathname !== "/" && !pathname.startsWith("/montres") && !pathname.startsWith("/infos")) return new NextResponse(null, { status: 404 });
     if (!asset) {
       const url = request.nextUrl.clone();
       url.pathname = `/s/${storeSlug}${pathname === "/" ? "" : pathname}`;
