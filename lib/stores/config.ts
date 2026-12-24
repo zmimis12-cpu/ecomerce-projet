@@ -46,7 +46,7 @@ export const DEFAULT_STORE: StoreConfig = {
   tagline: "Montres",
   live: false,
   domains: ["montreliya.com", "www.montreliya.com"],
-  theme: { bg: "#ffffff", fg: "#0F0F11", accent: "#B59B5E", muted: "#6b6b72", line: "#e6e4de" },
+  theme: { bg: "#F5F3EE", fg: "#141414", accent: "#B89B65", muted: "#6B6860", line: "#E4DFD5" },
   products: [],
   lang: "ar", specs: [], marquee: [], collections: [], commitments: [], faq: [], legal: [],
   deliveryNote: "التوصيل لجميع مدن المغرب",
