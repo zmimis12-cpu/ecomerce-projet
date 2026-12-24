@@ -66,6 +66,9 @@ export async function middleware(request: NextRequest) {
     return null;
   })();
   if (storeSlug) {
+    if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+      const u = request.nextUrl.clone(); u.pathname = `/s/${storeSlug}${pathname}`; return NextResponse.rewrite(u);
+    }
     const asset = pathname.startsWith("/_next/") || pathname.startsWith("/media/") || pathname.startsWith("/api/public/") || /\.(ico|png|jpg|jpeg|gif|svg|webp|css|js|woff2?|txt|xml)$/.test(pathname);
     if (!asset && pathname !== "/" && !pathname.startsWith("/montres") && !pathname.startsWith("/infos")) return new NextResponse(null, { status: 404 });
     if (!asset) {
