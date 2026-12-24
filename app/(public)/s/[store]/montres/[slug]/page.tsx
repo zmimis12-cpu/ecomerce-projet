@@ -60,18 +60,22 @@ export default async function WatchPage({ params }: P) {
       </div>
       <div className="st-info">
         <h1>{title}</h1>
-        <p className="st-price"><span className="st-num">{price} DH</span></p>
+        <p className="st-price"><span className="st-num">{price} MAD</span></p>
         {page.subtitle && <p className="st-sub">{page.subtitle}</p>}
-        <p className="st-sub">{s.paymentNote} · {s.deliveryNote}</p>
         <div className="st-order" id="order">
-          <h2>اطلب الآن</h2>
+          <h2>{s.lang === "fr" ? "Commander maintenant — Paiement à la livraison" : "اطلب الآن"}</h2>
           <LpFunnelTracker slug={slug} />
-          <OrderFormPublic product={product} productSlug={slug} ctaText={String(lp.cta_text ?? "اطلب الآن")} look="bm"
+          <OrderFormPublic product={product} productSlug={slug} ctaText={s.lang === "fr" ? "Commander" : String(lp.cta_text ?? "اطلب الآن")} look="bm"
             b1={Number(lp.bundle_1_price || price)} b2={Number(lp.bundle_2_price || Math.round(price * 2 * 0.9))} b3={Number(lp.bundle_3_price || Math.round(price * 3 * 0.8))}
             offers={offers} askAddress={d.askAddress} addressRequired={d.addressRequired}
             pixelId={s.pixelId || undefined} tiktokPixelId={s.tiktokPixelId || undefined}
             variants={(Array.isArray(lp.variant_options) ? lp.variant_options : []) as { name: string; options: { label: string; image?: string }[] }[]}
-            whatsapp={whatsapp || undefined} bumps={[]} cities={cities} submitText="تأكيد الطلب" plus={true} />
+            whatsapp={whatsapp || undefined} bumps={[]} cities={cities} submitText={s.lang === "fr" ? "Confirmer la commande" : "تأكيد الطلب"} plus={true} />
+        </div>
+        <div className="st-trust">
+          <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M1 6h13v10H1zM14 10h5l3 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>{s.deliveryNote}</div>
+          <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="2" y="6" width="20" height="12"/><circle cx="12" cy="12" r="3"/></svg>{s.paymentNote}</div>
+          <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M5 4h4l2 5-2 1a11 11 0 005 5l1-2 5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>{s.lang === "fr" ? "Confirmation par téléphone" : "تأكيد الطلب بالهاتف"}</div>
         </div>
         {groups.length > 0 && (
           <div className="st-spec">
@@ -84,6 +88,7 @@ export default async function WatchPage({ params }: P) {
           </div>
         )}
       </div>
+    <div className="st-sticky"><a href="#order">{s.lang === "fr" ? "Commander maintenant" : "اطلب الآن"} · {price} MAD</a></div>
     </article>
   );
 }

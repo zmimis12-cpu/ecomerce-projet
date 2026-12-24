@@ -24,18 +24,11 @@ export default async function StoreHome({ params }: { params: Promise<{ store: s
             <h1 className="st-h1" dir="auto">{s.heroTitle || s.name}</h1>
             {s.heroText && <p className="st-lead" dir="auto">{s.heroText}</p>}
             <div className="st-btns">
-              <Link href={`${b}/montres`} className="st-btn">{t.discover} →</Link>
-              {s.story && <Link href={`${b}/#story`} className="st-btn o">{s.heroCta2 || t.ourStory}</Link>}
+              {s.collections.slice(0, 2).map((c, i) => <Link key={c.slug} href={`${b}/montres?c=${c.slug}`} className={i ? "st-btn o" : "st-btn"}>{s.lang === "fr" ? `Montres ${c.name}` : c.name}</Link>)}
+              {s.collections.length === 0 && <Link href={`${b}/montres`} className="st-btn">{t.discover} →</Link>}
             </div>
           </div>
-          {fan.length > 0 && (
-            <div className="st-fan" aria-hidden="true">
-              {fan.map((p, i) => (
-                <div key={p.slug}><img src={p.image!} alt="" width={420} height={520} {...(i === 1 ? { fetchPriority: "high" as const } : { loading: "eager" as const })} />
-                  {i === 1 && <b><span>{p.name}</span><span className="st-num">{p.price} DH</span></b>}</div>
-              ))}
-            </div>
-          )}
+          {fan[0] && <div className="st-hero-i"><img src={fan[0].image!} alt={fan[0].name} width={720} height={540} fetchPriority="high" /></div>}
         </div>
       </section>
 
@@ -47,31 +40,12 @@ export default async function StoreHome({ params }: { params: Promise<{ store: s
         </div></div>
       )}
 
-      {s.collections.length > 0 && (
-        <section className="st-w st-sec" id="collections">
-          <span className="st-eye">{t.collections}</span>
-          <h2>{s.collections.length > 0 ? (s.lang === "fr" ? "Un style pour chaque poignet." : "أسلوب لكل معصم.") : ""}</h2>
-          <div className="st-car">
-            {s.collections.map((c) => {
-              const img = c.image || items.find((p) => c.products.includes(p.slug))?.image;
-              return (
-                <Link key={c.slug} href={`${b}/montres?c=${c.slug}`} className="st-col">
-                  <h3>{c.name}</h3><small>{c.products.length} {t.models}</small>
-                  {img && <img src={img} alt={c.name} width={300} height={300} loading="lazy" />}
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="st-w st-sec">
-        <span className="st-eye">{t.watches}</span>
-        <h2>{t.allWatches}</h2>
+      <section className="st-hs">
+        <div className="st-hs-h"><h2>{s.lang === "fr" ? "Sélection Populaire" : t.allWatches}</h2><Link href={`${b}/montres`}>{s.lang === "fr" ? "Voir tout" : t.all}</Link></div>
         {items.length === 0 ? <div className="st-empty">{t.soon}</div> : (
-          <div className="st-grid">{items.slice(0, 8).map((p, i) => <ProductCard key={p.slug} p={p} b={b} eager={i < 2} />)}</div>
+          <div className="st-grid">{items.slice(0, 6).map((p, i) => <ProductCard key={p.slug} p={p} b={b} eager={i < 2} />)}</div>
         )}
-        {items.length > 8 && <p style={{ marginTop: 28 }}><Link href={`${b}/montres`} className="st-btn d">{t.allWatches} →</Link></p>}
+        
       </section>
 
       {featured && (
@@ -100,7 +74,6 @@ export default async function StoreHome({ params }: { params: Promise<{ store: s
           <div className="st-faq">{s.faq.map((f, i) => <details key={i}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div></section>
       )}
 
-      <section className="st-w"><div className="st-cta"><h2>{t.cta}</h2><Link href={`${b}/montres`} className="st-btn">{t.discover} →</Link></div></section>
     </>
   );
 }

@@ -6,10 +6,11 @@ import { T } from "@/lib/stores/i18n";
 export function ProductCard({ p, b, eager }: { p: StoreProduct; b: string; eager?: boolean }) {
   return (
     <Link href={`${b}/montres/${p.slug}`} className="st-card">
-      <div className="st-card-i">{p.image && <img src={p.image} alt={p.name} width={480} height={600} loading={eager ? "eager" : "lazy"} />}</div>
-      {p.collection && <span className="st-eye">{p.collection}</span>}
-      <h3>{p.name}</h3>
-      <p><span className="st-num">{p.price} DH</span></p>
+      <div className="st-card-i">{p.image && <img src={p.image} alt={p.name} width={480} height={480} loading={eager ? "eager" : "lazy"} />}</div>
+      <div className="st-cb">
+        <div>{p.collection && <span className="st-eye">{p.collection}</span>}<h3>{p.name}</h3></div>
+        <div className="st-cf"><b className="st-num">{p.price} MAD</b><span className="k">Commander</span></div>
+      </div>
     </Link>
   );
 }

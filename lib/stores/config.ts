@@ -48,9 +48,15 @@ export const DEFAULT_STORE: StoreConfig = {
   domains: ["montreliya.com", "www.montreliya.com"],
   theme: { bg: "#F5F3EE", fg: "#141414", accent: "#B89B65", muted: "#6B6860", line: "#E4DFD5" },
   products: [],
-  lang: "ar", specs: [], marquee: [], collections: [], commitments: [], faq: [], legal: [],
-  deliveryNote: "التوصيل لجميع مدن المغرب",
-  paymentNote: "الدفع عند الاستلام",
+  lang: "fr", specs: [], marquee: [],
+  collections: [{ slug: "homme", name: "Homme", products: [] }, { slug: "femme", name: "Femme", products: [] }, { slug: "couple", name: "Couple", products: [] }],
+  commitments: [], faq: [], legal: [],
+  eyebrow: "Collection 2026 · Maroc",
+  heroTitle: "L'élégance horlogère, accessible au quotidien.",
+  heroText: "Des montres sélectionnées pour homme, femme et couple. Commandez en 30 secondes et payez à la livraison.",
+  announcement: "Livraison partout au Maroc · Paiement à la livraison (COD)",
+  deliveryNote: "Livraison partout au Maroc",
+  paymentNote: "Paiement à la livraison",
 };
 
 let cache: { at: number; list: StoreConfig[] } | null = null;

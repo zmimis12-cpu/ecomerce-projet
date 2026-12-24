@@ -25,7 +25,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const b = base(s), t = T[s.lang];
   const wa = (s.whatsapp ?? "").replace(/[^\d]/g, "");
   const waHref = wa ? `https://wa.me/${wa.startsWith("0") ? `212${wa.slice(1)}` : wa}` : "";
-  const nav = [[t.home, b || "/"], [t.watches, `${b}/montres`], ...(s.collections.length ? [[t.collections, `${b}/#collections`]] : []), ...(s.story ? [[t.story, `${b}/#story`]] : [])] as [string, string][];
+  const nav = [...s.collections.map((c) => [c.name, `${b}/montres?c=${c.slug}`]), [t.watches, `${b}/montres`], ...(s.story ? [[t.story, `${b}/#story`]] : [])] as [string, string][];
   return (
     <div className={`st ${s.lang === "fr" ? "st-fr" : ""} ${dm.variable} ${ar.variable} ${serif.variable}`} dir={s.lang === "ar" ? "rtl" : "ltr"} lang={s.lang}
       style={{ ["--bg" as string]: s.theme.bg, ["--fg" as string]: s.theme.fg, ["--ac" as string]: s.theme.accent, ["--mu" as string]: s.theme.muted, ["--ln" as string]: s.theme.line }}>
@@ -33,19 +33,15 @@ export default async function StoreLayout({ children, params }: { children: Reac
       <div className="st-ann">{s.announcement || `${s.deliveryNote} · ${s.paymentNote}`}</div>
       <header className="st-h">
         <Link href={b || "/"} className="st-brand" aria-label={s.name}>{s.logo ? <img src={s.logo} alt={s.name} height={26} /> : <><svg viewBox="8 8 56 56" width="30" height="30" aria-hidden="true" style={{flex:"none"}}><circle cx="36" cy="36" r="24" fill="none" stroke="currentColor" strokeWidth="3.5"/><path d="M36 16v5M36 51v5M16 36h5M51 36h5" stroke="currentColor" strokeWidth="3" strokeLinecap="square"/><path d="M36 36L24 27M36 36L49 25" stroke="#B89B65" strokeWidth="3.6" strokeLinecap="round"/><circle cx="36" cy="36" r="3" fill="#B89B65"/></svg><span>{s.name}</span></>}</Link>
-        <nav className="st-nav" aria-label="main">{nav.map(([l, h]) => <Link key={h} href={h}>{l}</Link>)}{waHref && <a href={waHref} rel="noopener">{t.contact}</a>}</nav>
+        <nav className="st-nav" aria-label="main">{nav.map(([l, h]) => <Link key={h} href={h}>{l}</Link>)}</nav>
+        <Link href={`${b}/montres`} className="st-ic" aria-label={t.watches}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg></Link>
         <details className="st-menu"><summary aria-label="menu"><span /><span /></summary>
           <div>{nav.map(([l, h]) => <Link key={h} href={h}>{l}</Link>)}{waHref && <a href={waHref} rel="noopener">{t.contact}</a>}</div></details>
       </header>
       <main>{children}</main>
       <footer className="st-f">
-        <div className="st-w st-fg">
-          <div><div className="st-brand">{s.logo ? s.name : <><svg viewBox="8 8 56 56" width="30" height="30" aria-hidden="true" style={{flex:"none"}}><circle cx="36" cy="36" r="24" fill="none" stroke="currentColor" strokeWidth="3.5"/><path d="M36 16v5M36 51v5M16 36h5M51 36h5" stroke="currentColor" strokeWidth="3" strokeLinecap="square"/><path d="M36 36L24 27M36 36L49 25" stroke="#B89B65" strokeWidth="3.6" strokeLinecap="round"/><circle cx="36" cy="36" r="3" fill="#B89B65"/></svg><span>{s.name}</span></>}</div><p>{s.tagline}</p></div>
-          <div><h4>{t.help}</h4><p>{s.deliveryNote}</p><p>{s.paymentNote}</p>{waHref && <p><a href={waHref} rel="noopener">{t.whatsapp}</a></p>}</div>
-          <div><h4>{t.shop}</h4><p><Link href={`${b}/montres`}>{t.allWatches}</Link></p>{s.collections.map((c) => <p key={c.slug}><Link href={`${b}/montres?c=${c.slug}`}>{c.name}</Link></p>)}</div>
-          {s.legal.length > 0 && <div><h4>{t.legal}</h4>{s.legal.map((l) => <p key={l.slug}><Link href={`${b}/infos/${l.slug}`}>{l.title}</Link></p>)}</div>}
-        </div>
-        <p className="st-c">© {new Date().getFullYear()} {s.name} · {s.paymentNote}</p>
+        <div className="st-w st-fr2"><p className="st-fn">{s.name} · {s.domains[0]?.replace(/^www\./, "")}</p><p>{s.paymentNote} partout au Maroc · © {new Date().getFullYear()}</p></div>
+        {(s.legal.length > 0 || waHref) && <div className="st-w st-fl">{s.legal.map((l) => <Link key={l.slug} href={`${b}/infos/${l.slug}`}>{l.title}</Link>)}{waHref && <a href={waHref} rel="noopener">{t.whatsapp}</a>}</div>}
       </footer>
       <StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} />
     </div>
@@ -161,5 +157,36 @@ const CSS = `
 .st-order .sp-submit{background:#141414!important;border-radius:0!important;letter-spacing:.14em;text-transform:uppercase}
 .st-order .sp-submit:hover{background:#B89B65!important}.st-order .sp-submit:hover *{color:#141414!important}
 .st-f{color:#E4DFD5}
+.st-h{height:64px;padding:0 max(16px,calc((100vw - 1280px)/2));gap:16px}
+.st-brand{font-size:15px}
+.st-nav{gap:28px;font-size:12px;letter-spacing:.14em;font-weight:500}
+.st-ic{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+@media(min-width:900px){.st-h{display:grid;grid-template-columns:1fr auto 1fr}.st-ic{justify-self:end}}
+.st-menu{order:-1;margin-inline-start:-8px}.st-menu+*{}
+.st-hero-g{max-width:1280px;padding:56px 16px}@media(min-width:900px){.st-hero-g{padding:80px 16px}}
+.st-hero .st-eye{letter-spacing:.2em;margin-bottom:16px}
+.st-hero-i{aspect-ratio:4/3;overflow:hidden;border:1px solid #2a2a2a}.st-hero-i img{width:100%;height:100%;object-fit:cover}
+.st-hs{max-width:1280px;margin:0 auto;padding:48px 16px 0}
+.st-hs-h{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--ln);padding-bottom:16px;margin-bottom:32px}
+.st-hs-h h2{font-family:var(--st-serif),serif;font-size:30px;font-weight:600;margin:0}.st-hs-h a{font-size:12px;letter-spacing:.12em;text-transform:uppercase;text-decoration:underline}
+.st-grid{grid-template-columns:1fr;gap:24px}@media(min-width:640px){.st-grid{grid-template-columns:repeat(2,1fr)}}@media(min-width:900px){.st-grid{grid-template-columns:repeat(3,1fr)}}
+.st-card{background:#fff;border:1px solid var(--ln);display:flex;flex-direction:column}
+.st-card-i{aspect-ratio:1/1;border:0;border-bottom:0}.st-card-i img{transition:transform .5s}.st-card:hover .st-card-i img{transform:scale(1.05)}
+.st-cb{padding:16px;display:flex;flex-direction:column;flex:1;justify-content:space-between}
+.st-cb .st-eye{margin:0 0 4px}.st-cb h3{font-size:16px;margin:0 0 12px}
+.st-cf{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ln);padding-top:12px}.st-cf b{font-size:16px;font-weight:600}
+.st-cf span.k{background:#141414;color:#fff;padding:8px 16px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.st-f{margin-top:48px;padding:40px 0 28px}.st-fr2{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;font-size:12px}
+@media(min-width:640px){.st-fr2{flex-direction:row}}
+.st-fn{letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:#fff}.st-fr2 p{margin:0}
+.st-fl{display:flex;gap:20px;justify-content:center;margin-top:18px;font-size:12px;flex-wrap:wrap}
+.st-pp{max-width:1280px;margin:0 auto;padding:32px 16px 96px;display:grid;gap:32px}@media(min-width:900px){.st-pp{grid-template-columns:1fr 1fr;gap:48px;padding-bottom:48px}}
+.st-gal{display:grid;gap:12px;overflow:visible}.st-gal img{aspect-ratio:1/1;background:#fff;border:1px solid var(--ln);object-fit:cover}
+.st-info{padding:0}.st-info h1{font-family:var(--st-serif),serif;font-weight:600;font-size:clamp(30px,5vw,40px)}
+.st-price{font-size:24px;font-weight:700}
+.st-trust{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px;text-align:center;font-size:11px}.st-trust div{background:#fff;border:1px solid var(--ln);padding:12px}.st-trust svg{display:block;margin:0 auto 6px;color:#B89B65}
+.st-order{padding:20px}.st-order h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;border-bottom:1px solid var(--ln);padding-bottom:12px}
+.st-sticky{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px solid var(--ln);padding:12px;z-index:30}@media(min-width:900px){.st-sticky{display:none}}
+.st-sticky a{display:block;background:#141414;color:#fff!important;text-align:center;padding:14px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
 @media(prefers-reduced-motion:reduce){.st *{animation:none!important;transition:none!important}}
 `;
