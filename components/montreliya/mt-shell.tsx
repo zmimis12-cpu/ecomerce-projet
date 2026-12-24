@@ -45,13 +45,13 @@ export function MtShell({ children, b, domain, announcement, cartTargets }: { ch
             <button onClick={() => setMenuOpen(true)} className="lg:hidden p-2 -ml-2" aria-label="Ouvrir le menu"><Menu className="w-5 h-5" /></button>
             <Link href={b || "/"} aria-label="Accueil MONTRELIYA"><BrandLogo className="h-7 sm:h-8 w-auto" /></Link>
             <nav className="hidden lg:flex items-center gap-6 text-xs font-medium tracking-[0.14em] uppercase">
-              <Link href={col("homme")} className="hover:text-[#B89B65]">Homme</Link>
-              <Link href={col("femme")} className="hover:text-[#B89B65]">Femme</Link>
-              <Link href={col("couple")} className="hover:text-[#B89B65]">Couple</Link>
-              <Link href={col("nouveautes")} className="hover:text-[#B89B65]">Nouveautés</Link>
-              <Link href={col("promotions")} className="hover:text-[#B89B65]">Promotions</Link>
-              <Link href={`${b}/infos/faq`} className="hover:text-[#B89B65]">FAQ</Link>
-              <Link href={`${b}/infos/contact`} className="hover:text-[#B89B65]">Contact</Link>
+              <Link href={col("homme")} className="hover:text-[#B89B65] normal-case">Homme</Link>
+              <Link href={col("femme")} className="hover:text-[#B89B65] normal-case">Femme</Link>
+              <Link href={col("couple")} className="hover:text-[#B89B65] normal-case">Couple</Link>
+              <Link href={col("nouveautes")} className="hover:text-[#B89B65] normal-case">Nouveautés</Link>
+              <Link href={col("promotions")} className="hover:text-[#B89B65] normal-case">Promotions</Link>
+              <Link href={`${b}/infos/faq`} className="hover:text-[#B89B65] normal-case">FAQ</Link>
+              <Link href={`${b}/infos/contact`} className="hover:text-[#B89B65] normal-case">Contact</Link>
             </nav>
             <div className="flex items-center gap-1">
               <button onClick={() => setSearchOpen(!searchOpen)} className="p-2" aria-label="Rechercher"><Search className="w-5 h-5" /></button>
@@ -80,15 +80,15 @@ export function MtShell({ children, b, domain, announcement, cartTargets }: { ch
                   <button onClick={() => setMenuOpen(false)} aria-label="Fermer"><X className="w-5 h-5" /></button>
                 </div>
                 <div className="flex flex-col gap-4 mt-6 text-sm uppercase tracking-[0.12em]">
-                  <NavL href={col("homme")} className="text-left">Montres Homme</NavL>
-                  <NavL href={col("femme")} className="text-left">Montres Femme</NavL>
-                  <NavL href={col("couple")} className="text-left">Montres Couple</NavL>
-                  <NavL href={col("nouveautes")} className="text-left">Nouveautés</NavL>
-                  <NavL href={col("promotions")} className="text-left text-[#B89B65]">Promotions</NavL>
+                  <NavL href={col("homme")} className="text-left normal-case">Montres Homme</NavL>
+                  <NavL href={col("femme")} className="text-left normal-case">Montres Femme</NavL>
+                  <NavL href={col("couple")} className="text-left normal-case">Montres Couple</NavL>
+                  <NavL href={col("nouveautes")} className="text-left normal-case">Nouveautés</NavL>
+                  <NavL href={col("promotions")} className="text-left text-[#B89B65] normal-case">Promotions</NavL>
                   <hr className="border-[#E4DFD5]" />
-                  <NavL href={`${b}/infos/livraison`} className="text-left text-xs">Livraison &amp; Retours</NavL>
-                  <NavL href={`${b}/infos/faq`} className="text-left text-xs">FAQ</NavL>
-                  <NavL href={`${b}/infos/contact`} className="text-left text-xs">Contact</NavL>
+                  <NavL href={`${b}/infos/livraison`} className="text-left text-xs normal-case">Livraison &amp; Retours</NavL>
+                  <NavL href={`${b}/infos/faq`} className="text-left text-xs normal-case">FAQ</NavL>
+                  <NavL href={`${b}/infos/contact`} className="text-left text-xs normal-case">Contact</NavL>
                 </div>
               </div>
             </div>

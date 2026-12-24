@@ -98,7 +98,7 @@ export function MtProduct({ product, b, pixelId, tiktokPixelId }: { product: Pro
           <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold mb-2">{product.name}</h1>
           <p className="text-sm text-[#6B6860] mb-4">{product.subtitle}</p>
           <p className="text-2xl font-bold mb-6">{formatMad(product.priceMad)}</p>
-          {product.variants.length > 1 && (
+          {product.variants.length > 0 && (
             <div className="mb-5">
               <p className="text-xs uppercase tracking-[0.12em] font-medium mb-2">Variante</p>
               <div className="flex flex-wrap gap-2">

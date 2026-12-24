@@ -61,9 +61,6 @@ export const DEFAULT_STORE: StoreConfig = {
     { slug: "confidentialite", title: "Politique de confidentialité", body: "Les informations saisies lors d'une commande (nom, téléphone, ville, adresse) sont utilisées uniquement pour traiter et livrer votre commande et vous contacter à ce sujet. Elles ne sont pas revendues." },
     { slug: "cgv", title: "Conditions générales de vente", body: "Les commandes sont confirmées par téléphone puis livrées au Maroc avec paiement en espèces à la réception. Les conditions détaillées (délais, retours, garantie) seront publiées avec le catalogue définitif." },
   ],
-  eyebrow: "Collection 2026 · Maroc",
-  heroTitle: "L'élégance horlogère, accessible au quotidien.",
-  heroText: "Des montres sélectionnées pour homme, femme et couple. Commandez en 30 secondes et payez à la livraison.",
   deliveryNote: "Livraison partout au Maroc",
   paymentNote: "Paiement à la livraison",
 };

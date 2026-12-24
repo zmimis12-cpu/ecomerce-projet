@@ -4,7 +4,7 @@ import { formatMad } from "./format";
 
 export function MtHome({ products, b, demo, hero, heroText }: { products: Product[]; b: string; demo: boolean; hero?: string; heroText?: string }) {
   const col = (c: string) => (c === "all" ? `${b}/montres` : `${b}/montres?c=${c}`);
-  const banner = (cat: "homme" | "femme" | "couple") => products.find((p) => p.categories?.includes(cat))?.images[0] ?? COLLECTION_BANNERS[cat];
+  const banner = (cat: "homme" | "femme" | "couple") => demo ? COLLECTION_BANNERS[cat] : products.find((p) => p.categories?.includes(cat))?.images[0] ?? COLLECTION_BANNERS[cat];
   return (
     <>
       <section className="bg-[#141414] text-[#F5F3EE]">
