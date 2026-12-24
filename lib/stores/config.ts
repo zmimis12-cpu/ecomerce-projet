@@ -42,10 +42,10 @@ export interface StoreConfig {
 
 export const DEFAULT_STORE: StoreConfig = {
   slug: "watch",
-  name: "MARQUE",
+  name: "MONTRELIYA",
   tagline: "Montres",
   live: false,
-  domains: [],
+  domains: ["montreliya.com", "www.montreliya.com"],
   theme: { bg: "#ffffff", fg: "#0a0a0a", accent: "#5457f5", muted: "#6f6f78", line: "#e6e6ea" },
   products: [],
   lang: "ar", specs: [], marquee: [], collections: [], commitments: [], faq: [], legal: [],
