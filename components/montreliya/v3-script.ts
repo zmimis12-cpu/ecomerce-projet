@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 /** Logique de la boutique MONTRELIYA (design validé v3) — exécutée côté client. */
 export function initMt(PRODUCTS: any[]) {
   if ((window as any).__mtInit) return; (window as any).__mtInit = true;
