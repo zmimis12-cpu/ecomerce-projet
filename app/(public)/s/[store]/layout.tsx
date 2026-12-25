@@ -28,7 +28,10 @@ export default async function StoreLayout({ children, params }: { children: Reac
   if (!s) notFound();
   const b = base(s), t = T[s.lang];
   if (s.design !== "classic") {
-    return (<div className={`${dm.variable} ${serif.variable}`}>{children}<StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} /></div>);
+    return (<div className={`${dm.variable} ${serif.variable}`}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" precedence="default" />
+      <link rel="stylesheet" href="/assets/montreliya/mt.css" precedence="default" />
+      {children}<StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} /></div>);
   }
   const wa = (s.whatsapp ?? "").replace(/[^\d]/g, "");
   const waHref = wa ? `https://wa.me/${wa.startsWith("0") ? `212${wa.slice(1)}` : wa}` : "";

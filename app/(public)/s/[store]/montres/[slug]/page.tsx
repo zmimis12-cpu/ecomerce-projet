@@ -10,8 +10,8 @@ import { viaCdn } from "@/lib/media";
 import type { LPSection } from "@/lib/templates";
 import { getStore, base } from "@/lib/stores/config";
 import { StorePixel } from "@/components/stores/store-pixel";
-import { getMtCatalog } from "@/lib/stores/mt-catalog";
-import { MontreliyaApp } from "@/components/montreliya/app";
+import { MtV3 } from "@/components/montreliya/v3";
+import { MT_PRODUCTS } from "@/components/montreliya/v3-data";
 
 export const revalidate = 300;
 
@@ -20,6 +20,7 @@ type P = { params: Promise<{ store: string; slug: string }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { store, slug } = await params;
   const [s, page] = await Promise.all([getStore(store), getLandingPage(slug).catch(() => null)]);
+  if (s && s.design !== "classic") { const mp = MT_PRODUCTS.find((x) => x.id === slug); return mp ? { title: { absolute: `${mp.name} — ${s.name}` }, description: mp.desc } : {}; }
   if (!s || !page || !s.products.includes(slug)) return {};
   const img = viaCdn(page).product.images[0]?.public_url;
   return { title: { absolute: `${page.title} — ${s.name}` }, description: page.subtitle || page.description || undefined, openGraph: { title: page.title, images: img ? [img] : [] } };
@@ -29,15 +30,8 @@ export default async function WatchPage({ params }: P) {
   const { store, slug } = await params;
   const s = await getStore(store);
   if (s && s.design !== "classic") {
-    const cat = await getMtCatalog(s);
-    const mp = cat.products.find((x) => x.slug === slug);
-    if (!mp) notFound();
-    return (
-      <>
-        {!mp.demo && <StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} content={{ id: mp.id, name: mp.name, value: mp.price }} />}
-        <MontreliyaApp products={cat.products} pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} initialRoute={{ page: "product", productId: mp.id }} />
-      </>
-    );
+    if (!MT_PRODUCTS.some((x) => x.id === slug)) notFound();
+    return <MtV3 initialHash={`#/montre/${slug}`} />;
   }
   if (!s || !s.products.includes(slug)) notFound();
 

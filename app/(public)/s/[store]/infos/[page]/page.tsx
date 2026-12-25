@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { getStore } from "@/lib/stores/config";
-import { getMtCatalog } from "@/lib/stores/mt-catalog";
-import { MontreliyaApp } from "@/components/montreliya/app";
+import { MtV3 } from "@/components/montreliya/v3";
 
 export const revalidate = 300;
 
@@ -10,6 +9,6 @@ export default async function Legal({ params }: { params: Promise<{ store: strin
   const s = await getStore(store);
   const l = s?.legal.find((x) => x.slug === page);
   if (!s || !l) notFound();
-  if (s.design !== "classic") { const cat = await getMtCatalog(s); return <MontreliyaApp products={cat.products} pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} initialRoute={{ page: "info" }} />; }
+  if (s.design !== "classic") return <MtV3 />;
   return <article className="st-leg"><h1>{l.title}</h1><p>{l.body}</p></article>;
 }
