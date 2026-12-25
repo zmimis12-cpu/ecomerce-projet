@@ -4,8 +4,7 @@ import { getStore, base } from "@/lib/stores/config";
 import { getStoreProductCards } from "@/lib/stores/products";
 import { T } from "@/lib/stores/i18n";
 import { ProductCard, FilterPills } from "@/components/stores/store-ui";
-import { getMtCatalog } from "@/lib/stores/mt-catalog";
-import { MontreliyaApp, type CategoryKey } from "@/components/montreliya/app";
+import { MtV3 } from "@/components/montreliya/v3";
 
 export async function generateMetadata({ params }: { params: Promise<{ store: string }> }): Promise<Metadata> {
   const s = await getStore((await params).store);
@@ -17,7 +16,7 @@ export default async function Catalogue({ params, searchParams }: { params: Prom
   if (!s) notFound();
   const c = (await searchParams).c;
   const b = base(s), t = T[s.lang];
-  if (s.design !== "classic") { const cat = await getMtCatalog(s); const k = (["homme", "femme", "couple", "nouveautes", "promotions"].includes(String(c)) ? c : "all") as CategoryKey; return <MontreliyaApp products={cat.products} pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} initialRoute={{ page: "collection", category: k }} />; }
+  if (s.design !== "classic") return <MtV3 />;
   const all = await getStoreProductCards(s.products, s.collections);
   const col = s.collections.find((x) => x.slug === c);
   const items = col ? all.filter((p) => col.products.includes(p.slug)) : all;
