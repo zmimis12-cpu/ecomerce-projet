@@ -6,7 +6,6 @@ import { Plus_Jakarta_Sans, IBM_Plex_Sans_Arabic, Cormorant_Garamond } from "nex
 import { getStore, base } from "@/lib/stores/config";
 import { T } from "@/lib/stores/i18n";
 import { StorePixel } from "@/components/stores/store-pixel";
-import { MtShell } from "@/components/montreliya/mt-shell";
 
 export const revalidate = 300;
 const dm = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--st-dm", display: "swap" });
@@ -25,13 +24,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   if (!s) notFound();
   const b = base(s), t = T[s.lang];
   if (s.design !== "classic") {
-    return (
-      <div className={`${dm.variable} ${serif.variable}`}>
-        <style>{MT_CSS}</style>
-        <MtShell b={b} domain={(s.domains[0] ?? "montreliya.com").replace(/^www\./, "")} announcement={s.announcement} cartTargets={{}}>{children}</MtShell>
-        <StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} />
-      </div>
-    );
+    return (<div className={`${dm.variable} ${serif.variable}`}>{children}<StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} /></div>);
   }
   const wa = (s.whatsapp ?? "").replace(/[^\d]/g, "");
   const waHref = wa ? `https://wa.me/${wa.startsWith("0") ? `212${wa.slice(1)}` : wa}` : "";
@@ -58,12 +51,6 @@ export default async function StoreLayout({ children, params }: { children: Reac
   );
 }
 
-const MT_CSS = `
-.mt,.mt *{box-sizing:border-box}.mt *{border-radius:0}.mt{font-family:var(--st-dm),system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;line-height:1.5}
-.mt .font-serif-display{font-family:var(--st-serif),Georgia,serif}
-.mt a{color:inherit;text-decoration:none}.mt img{display:block;max-width:100%}
-.mt-p{max-width:42rem;margin:0 auto;padding:48px 16px}.mt-p h1{font-family:var(--st-serif),Georgia,serif;font-size:30px;font-weight:600;margin:0 0 16px}.mt-p p{font-size:14px;color:#6B6860;white-space:pre-line}
-`;
 const CSS = `
 .st{--r:14px;background:var(--bg);color:var(--fg);font-family:var(--st-dm),var(--st-ar),system-ui,sans-serif;min-height:100vh;line-height:1.6;font-size:16px;-webkit-text-size-adjust:100%}
 .st *{box-sizing:border-box}.st a{color:inherit;text-decoration:none}.st img{display:block;max-width:100%}

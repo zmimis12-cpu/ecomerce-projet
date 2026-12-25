@@ -11,7 +11,7 @@ import type { LPSection } from "@/lib/templates";
 import { getStore, base } from "@/lib/stores/config";
 import { StorePixel } from "@/components/stores/store-pixel";
 import { getMtCatalog } from "@/lib/stores/mt-catalog";
-import { MtProduct } from "@/components/montreliya/mt-product";
+import { MontreliyaApp } from "@/components/montreliya/app";
 
 export const revalidate = 300;
 
@@ -34,8 +34,8 @@ export default async function WatchPage({ params }: P) {
     if (!mp) notFound();
     return (
       <>
-        {!mp.demo && <StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} content={{ id: mp.id, name: mp.name, value: mp.priceMad }} />}
-        <MtProduct product={mp} b={base(s)} pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} />
+        {!mp.demo && <StorePixel pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} content={{ id: mp.id, name: mp.name, value: mp.price }} />}
+        <MontreliyaApp products={cat.products} pixelId={s.pixelId} tiktokPixelId={s.tiktokPixelId} initialRoute={{ page: "product", productId: mp.id }} />
       </>
     );
   }
