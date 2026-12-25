@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const [s, page] = await Promise.all([getStore(store), getLandingPage(slug).catch(() => null)]);
   if (!s || !page || !s.products.includes(slug)) return {};
   const img = viaCdn(page).product.images[0]?.public_url;
-  return { title: page.title, description: page.subtitle || page.description || undefined, openGraph: { title: page.title, images: img ? [img] : [] } };
+  return { title: { absolute: `${page.title} — ${s.name}` }, description: page.subtitle || page.description || undefined, openGraph: { title: page.title, images: img ? [img] : [] } };
 }
 
 export default async function WatchPage({ params }: P) {

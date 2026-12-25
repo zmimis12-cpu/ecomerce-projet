@@ -7,7 +7,10 @@ import { ProductCard, FilterPills } from "@/components/stores/store-ui";
 import { getMtCatalog } from "@/lib/stores/mt-catalog";
 import { MontreliyaApp, type CategoryKey } from "@/components/montreliya/app";
 
-export const metadata: Metadata = { title: "Collection" };
+export async function generateMetadata({ params }: { params: Promise<{ store: string }> }): Promise<Metadata> {
+  const s = await getStore((await params).store);
+  return { title: { absolute: `Collection — ${s?.name ?? ""}` } };
+}
 
 export default async function Catalogue({ params, searchParams }: { params: Promise<{ store: string }>; searchParams: Promise<{ c?: string }> }) {
   const s = await getStore((await params).store);

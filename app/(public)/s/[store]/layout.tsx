@@ -15,7 +15,11 @@ const ar = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "6
 export async function generateMetadata({ params }: { params: Promise<{ store: string }> }): Promise<Metadata> {
   const s = await getStore((await params).store);
   if (!s) return {};
-  return { title: { default: `${s.name} — ${s.tagline}`, template: `%s — ${s.name}` }, description: `${s.name} — ${s.tagline}. ${s.paymentNote}.`,
+  const mt = s.design !== "classic";
+  return {
+    title: { absolute: `${s.name} — ${s.tagline}` }, description: `${s.name} — ${s.tagline}. ${s.paymentNote}.`,
+    applicationName: s.name, openGraph: { siteName: s.name, title: `${s.name} — ${s.tagline}`, type: "website" },
+    ...(mt ? { icons: { icon: [{ url: "/assets/brand/montreliya-favicon.svg", type: "image/svg+xml" }, { url: "/assets/brand/montreliya-icon-512.png", sizes: "512x512", type: "image/png" }], shortcut: "/assets/brand/montreliya-favicon.svg", apple: "/assets/brand/montreliya-apple-touch.png" } } : {}),
     robots: s.live ? { index: true, follow: true } : { index: false, follow: false } };
 }
 
