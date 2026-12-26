@@ -22,7 +22,7 @@ export function MtV3({ initialHash }: { initialHash?: string }) {
       try {
         const r = await fetch("/api/public/orders", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ customer_name: d.name, customer_phone: d.phone, customer_city: d.city, customer_address: d.address, quantity: qty, product_id: p.id, product_slug: p.slug ?? p.id, wa_consent: true }),
+          body: JSON.stringify({ customer_name: d.name, customer_phone: d.phone, customer_city: d.city, customer_address: d.address, quantity: qty, product_slug: p.slug ?? p.id, wa_consent: true }),
         });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || j.success === false) show(j.error || "Une erreur est survenue, réessaie dans un instant.");
