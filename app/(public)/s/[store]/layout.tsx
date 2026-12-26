@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ store: st
   const mt = s.design !== "classic";
   return {
     title: { absolute: `${s.name} — ${s.tagline}` }, description: `${s.name} — ${s.tagline}. ${s.paymentNote}.`,
-    applicationName: s.name, openGraph: { siteName: s.name, title: `${s.name} — ${s.tagline}`, type: "website" },
+    applicationName: s.name, openGraph: { siteName: s.name, title: `${s.name} — ${s.tagline}`, type: "website", ...(mt ? { images: [{ url: "https://www.montreliya.com/assets/brand/montreliya-og.jpg", width: 1200, height: 630 }] } : {}) },
     ...(mt ? { icons: { icon: [{ url: "/assets/brand/montreliya-favicon.svg", type: "image/svg+xml" }, { url: "/assets/brand/montreliya-icon-512.png", sizes: "512x512", type: "image/png" }], shortcut: "/assets/brand/montreliya-favicon.svg", apple: "/assets/brand/montreliya-apple-touch.png" } } : {}),
     robots: s.live ? { index: true, follow: true } : { index: false, follow: false } };
 }
