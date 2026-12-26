@@ -280,7 +280,7 @@ export function initMt(PRODUCTS: any[]) {
             <button type="button" id="gal-prev" aria-label="Précédent" class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/60 text-white hover:bg-gold hover:text-carbon">‹</button>
             <button type="button" id="gal-next" aria-label="Suivant" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/60 text-white hover:bg-gold hover:text-carbon">›</button>
           </div>
-          <div class="flex gap-2 mt-2.5">${p.images.map((u, i) => `<button type="button" data-th="${i}" class="th w-1/4 aspect-[4/5] overflow-hidden border-2 ${i === 0 ? 'border-gold' : 'border-borderline opacity-70'}"><img src="${u}" class="w-full h-full object-cover" alt="" /></button>`).join('')}</div>
+          <div class="flex flex-wrap gap-2 mt-2.5">${p.images.map((u, i) => `<button type="button" data-th="${i}" class="th w-[calc(25%-6px)] aspect-[4/5] overflow-hidden border-2 ${i === 0 ? 'border-gold' : 'border-borderline opacity-70'}"><img src="${u}" class="w-full h-full object-cover" alt="" /></button>`).join('')}</div>
         </div>
         <div class="lg:col-span-5 mt-7 lg:mt-[34px]">
           <p class="text-[11px] uppercase tracking-[0.16em] text-gold font-semibold">${catLabel}</p>
