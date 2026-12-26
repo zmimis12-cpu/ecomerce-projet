@@ -1,4 +1,5 @@
 "use server";
+import { digylogStoreForBrand } from "@/lib/delivery/brand-store";
 import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/unified-send.ts
@@ -142,7 +143,7 @@ export async function unifiedSendToDigylog(
     .select(`
       id, order_number, customer_name, customer_phone,
       customer_city, customer_address, total_amount_mad,
-      notes, status, delivery_tracking_number, delivery_batch_id,
+      notes, status, delivery_tracking_number, delivery_batch_id, metadata,
       order_items ( quantity, products ( name, sku ) )
     `)
     .eq("id", orderId)
@@ -151,7 +152,7 @@ export async function unifiedSendToDigylog(
   if (!orderData) return { success: false, error: "Commande introuvable." };
 
   type OItem = { quantity: number; products: { name: string; sku: string } | null };
-  const order = orderData as OrderForSend & { order_items: OItem[] };
+  const order = orderData as OrderForSend & { order_items: OItem[]; metadata?: { store?: string } | null };
 
   // Safety: don't duplicate if already has tracking
   if (order.delivery_tracking_number) {
@@ -185,6 +186,7 @@ export async function unifiedSendToDigylog(
   }
 
   const networkId = parseInt(String(dg.default_network_id), 10);
+  const storeName = await digylogStoreForBrand(order.metadata?.store, dg.default_store_name);
 
   // Build refs
   const refs = (order.order_items ?? []).map((it) => ({
@@ -202,7 +204,7 @@ export async function unifiedSendToDigylog(
   // Send to Digylog — ALWAYS status=0 (add only, no BL per order)
   const result = await client.createOrders({
     network:        networkId,
-    store:          dg.default_store_name,
+    store:          storeName,
     mode:           (dg.default_mode ?? 1) as 1 | 2,
     status:         0,                      // ← ALWAYS 0, never 1
     checkDuplicate: 1,
@@ -212,7 +214,7 @@ export async function unifiedSendToDigylog(
       mode:        (dg.default_mode ?? 1) as 1 | 2,
       network:     String(networkId),
       fc:          null,
-      store:       dg.default_store_name,
+      store:       storeName,
       name:        order.customer_name,
       phone,
       address:     order.customer_address || "N/A",
@@ -284,7 +286,7 @@ export async function unifiedSendToDigylog(
   // Attach to today's daily batch (creates if not exists)
   let batchId: string | undefined;
   try {
-    batchId = await getOrCreateDailyBatchForOrder(dg.default_store_name);
+    batchId = await getOrCreateDailyBatchForOrder(storeName);
     await linkOrderToBatch(batchId, orderId, tracking);
   } catch (e) {
     console.error("[unified-send] batch link failed:", e);

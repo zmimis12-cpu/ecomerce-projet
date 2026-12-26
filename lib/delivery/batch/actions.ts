@@ -1,4 +1,5 @@
 "use server";
+import { digylogStoreForBrand } from "@/lib/delivery/brand-store";
 import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/batch/actions.ts
@@ -361,11 +362,12 @@ export async function sendBatchToDigylog(batchId: string) {
   // Load batch + pending orders
   const { data: batchData } = await supabaseAdmin
     .from("delivery_batches")
-    .select("id, batch_number, status")
+    .select("id, batch_number, status, store_name")
     .eq("id", batchId)
     .single();
 
   if (!batchData) return { success: false, error: "Batch introuvable." };
+  const batchStoreName = (batchData as unknown as { store_name?: string | null }).store_name ?? null;
 
   const { data: batchOrdersData } = await supabaseAdmin
     .from("delivery_batch_orders")
@@ -417,6 +419,8 @@ export async function sendBatchToDigylog(batchId: string) {
   if (!networkId || isNaN(networkId)) {
     return { success: false, error: `ID réseau invalide: ${settings.default_network_id}` };
   }
+  // Boutique Digylog du lot : celle du batch si elle diffère (ex. magana.ma pour les montres)
+  const sendStore = batchStoreName && batchStoreName !== settings.default_store_name ? batchStoreName : settings.default_store_name;
 
   const client = await getDeliveryClient();
   if (!client.hasToken()) return { success: false, error: "Token Digylog manquant." };
@@ -443,7 +447,7 @@ export async function sendBatchToDigylog(batchId: string) {
       mode:        (settings.default_mode ?? 1) as 1|2,
       network:     String(networkId),
       fc:          null,
-      store:       settings.default_store_name,
+      store:       sendStore,
       name:        o.customer_name,
       phone:       normalizePhone(o.customer_phone),
       address:     o.customer_address || "N/A",
@@ -460,7 +464,7 @@ export async function sendBatchToDigylog(batchId: string) {
 
   const result = await client.createOrders({
     network:        networkId,
-    store:          settings.default_store_name,
+    store:          sendStore,
     mode:           (settings.default_mode ?? 1) as 1|2,
     status:         (settings.default_status_on_create ?? 1) as 0|1,
     checkDuplicate: 1,
