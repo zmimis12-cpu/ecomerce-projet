@@ -54,10 +54,10 @@ export function initMt(PRODUCTS: any[]) {
       container.innerHTML = FILTER_LABELS.map((f) => {
         const isActive = f.key === activeFilter;
         return `
-          <button type="button" data-filter="${f.key}" class="h-10 px-4 text-[11px] uppercase tracking-[0.1em] font-semibold border shrink-0 transition-colors ${
+          <button type="button" data-filter="${f.key}" class="h-10 px-4 rounded-full text-[12px] font-medium border shrink-0 transition-colors ${
             isActive
-              ? 'bg-gold text-carbon border-gold'
-              : 'bg-[#141414] text-offwhite border-[#333] hover:border-gold'
+              ? 'bg-carbon text-offwhite border-carbon'
+              : 'bg-white text-carbon border-borderline hover:border-carbon'
           }">
             ${f.label} <span class="opacity-65 ml-1">${countForFilter(f.key)}</span>
           </button>
@@ -76,34 +76,27 @@ export function initMt(PRODUCTS: any[]) {
       const grid = document.getElementById('products-grid');
       const list = getFilteredProducts();
       if (list.length === 0) {
-        grid.innerHTML = `<div class="col-span-full py-12 text-center border border-[#333] bg-[#141414] text-[#9E9A91] text-[14px]">Aucune montre ne correspond à ta recherche.</div>`;
+        grid.innerHTML = `<div class="col-span-full py-12 text-center border border-borderline bg-surface text-muted text-[14px]">Aucune montre ne correspond à ta recherche.</div>`;
         return;
       }
-      grid.innerHTML = list.map((p) => {
+      grid.innerHTML = list.map((p, idx) => {
         const mainImg = p.images[0];
         return `
-          <article class="group bg-[#0d0d0d] border border-[#262626] hover:border-gold transition-colors flex flex-col">
-            <a href="#/montre/${p.id}" class="relative block aspect-[4/5] w-full overflow-hidden bg-black text-left">
-              <img src="${mainImg}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-              ${p.isPromo ? `<span class="absolute top-3 left-3 bg-carbon text-offwhite text-[10px] uppercase tracking-[0.12em] px-2.5 py-1 font-semibold">Promo</span>` : ''}
+          <article class="group card-in" style="animation-delay:${Math.min(idx, 12) * 45}ms">
+            <a href="#/montre/${p.id}" class="relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-black">
+              <img src="${mainImg}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+              ${p.isPromo ? `<span class="absolute top-3 left-3 bg-carbon text-offwhite text-[10px] uppercase tracking-[0.12em] px-2.5 py-1 rounded-full font-semibold">Promo</span>` : ''}
+              <button type="button" data-quick="${p.id}" aria-label="Ajouter au panier" class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-white text-carbon text-[20px] leading-none shadow-md hover:bg-gold transition-colors">+</button>
             </a>
-            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
-              <div>
-                <p class="text-[11px] uppercase tracking-[0.12em] text-muted">${p.category === 'couple' ? 'Coffret Couple' : 'Montre ' + p.category}</p>
-                <a href="#/montre/${p.id}" class="block font-medium text-[15px] text-offwhite mt-0.5 hover:text-gold">${p.name}</a>
-              </div>
-              <div class="flex items-center justify-between pt-3 border-t border-[#262626]">
-                <div class="flex items-baseline gap-2">
-                  <span class="font-semibold text-[15px] text-offwhite">${formatMAD(p.price)}</span>
-                  ${p.compareAt ? `<span class="text-[12px] text-muted line-through">${formatMAD(p.compareAt)}</span>` : ''}
-                </div>
-                <button type="button" data-quick="${p.id}" aria-label="Ajouter au panier" class="w-9 h-9 border border-[#52504A] text-offwhite text-[18px] leading-none hover:bg-gold hover:text-carbon hover:border-gold transition-colors">+</button>
-              </div>
+            <div class="pt-3">
+              <p class="text-[10px] uppercase tracking-[0.14em] text-muted">${p.category === 'couple' ? 'Coffret Couple' : p.category}</p>
+              <a href="#/montre/${p.id}" class="block font-semibold text-[14px] text-carbon mt-0.5 hover:text-gold leading-snug">${p.name}</a>
+              <p class="mt-0.5 text-[14px] text-carbon">${formatMAD(p.price)}${p.compareAt ? ` <span class="text-[12px] text-muted line-through">${formatMAD(p.compareAt)}</span>` : ''}</p>
             </div>
           </article>
         `;
       }).join('');
-      grid.querySelectorAll('[data-quick]').forEach((el) => el.addEventListener('click', () => { const p = PRODUCTS.find((x) => x.id === el.dataset.quick); addToCart(p, p.variants[0], 1, true); }));
+      grid.querySelectorAll('[data-quick]').forEach((el) => el.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = PRODUCTS.find((x) => x.id === el.dataset.quick); addToCart(p, p.variants[0], 1, true); }));
     }
 
     // =========================================================================
@@ -403,7 +396,20 @@ export function initMt(PRODUCTS: any[]) {
       });
     });
 
-        // Reveal-on-scroll observer
+    
+    (function heroStack(){
+      const feat=['olevs-noir','belbi','poedagar-chrono-bleu-or','curren-rose-gold','citizen-chrono-bleu'].map((id)=>PRODUCTS.find((x)=>x.id===id)).filter(Boolean);
+      const st=document.getElementById('hero-stack'); if(!st||!feat.length) return;
+      st.innerHTML=feat.map((p)=>`<a href="#/montre/${p.id}" class="hs-card"><img src="${p.images[0]}" alt="${p.name}"/><span class="hs-pill"><span>${p.name}</span><b>${formatMAD(p.price)}</b></span></a>`).join('');
+      const cards=[...st.children]; let cur=0;
+      function lay(){ const n=cards.length; cards.forEach((c,i)=>{ let d=(i-cur+n)%n; if(d>n/2) d-=n; c.dataset.pos=Math.abs(d)>1?'far':String(d); }); }
+      lay(); setInterval(()=>{cur=(cur+1)%cards.length;lay();},3200);
+      const mq=document.getElementById('marquee-big');
+      if(mq){ const words=['Montres homme','Montres femme','Paiement à la livraison','Livraison gratuite','Vérifie avant de payer']; const imgs=PRODUCTS.slice(0,12).map((p)=>p.images[0]);
+        const row=()=>`<div class="flex items-center gap-8 px-4 shrink-0">${words.map((w,i)=>`<img src="${imgs[(i*2)%imgs.length]}" alt="" class="w-14 h-14 rounded-full object-cover bg-black border border-borderline"/><span class="text-[34px] sm:text-[48px] font-semibold tracking-[-0.03em] whitespace-nowrap">${w}</span>`).join('')}</div>`;
+        mq.innerHTML=row()+row(); }
+    })();
+    // Reveal-on-scroll observer
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) entry.target.classList.add('visible');
