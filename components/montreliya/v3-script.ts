@@ -49,6 +49,7 @@ export function initMt(PRODUCTS: any[]) {
       return PRODUCTS.filter((p) => p.category === key).length;
     }
 
+    const packTotal = (raw, n) => { if (n < 2) return raw; const disc = n === 2 ? 40 : 100; const v = raw - disc; return v + ((9 - (v % 10) + 10) % 10); };
     function renderFilterPills() {
       const container = document.getElementById('filter-pills');
       container.innerHTML = FILTER_LABELS.map((f) => {
@@ -114,7 +115,7 @@ export function initMt(PRODUCTS: any[]) {
 
     function renderCart() {
       const count = cart.reduce((s, i) => s + i.qty, 0);
-      const total = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
+      const total = packTotal(cart.reduce((s, i) => s + i.product.price * i.qty, 0), cart.reduce((s, i) => s + i.qty, 0));
       const badge = document.getElementById('cart-badge');
       badge.textContent = count;
       badge.classList.toggle('hidden', count === 0);
@@ -282,6 +283,7 @@ export function initMt(PRODUCTS: any[]) {
           <p class="mt-3 text-[26px] font-semibold">${formatMAD(p.price)}</p>
           <p class="text-[12px] text-muted mt-1">Livraison gratuite · Paiement à la livraison</p>
           <p class="mt-4 text-[14px] text-[#4a4741] leading-relaxed">${p.desc}</p>
+          <div class="mt-5 grid grid-cols-3 gap-2">${[1, 2, 3].map((n) => { const t = packTotal(p.price * n, n); const sv = p.price * n - t; return `<button type="button" data-pk="${n}" class="pk border ${n === 1 ? 'border-carbon bg-offwhite' : 'border-borderline'} p-3 text-center transition-colors"><span class="block text-[11px] uppercase tracking-[0.1em] text-muted">${n} montre${n > 1 ? 's' : ''}</span><span class="block text-[16px] font-semibold mt-0.5">${formatMAD(t)}</span>${sv > 0 ? `<span class="block text-[11px] text-success mt-0.5">Tu économises ${formatMAD(sv)}</span>` : `<span class="block text-[11px] text-muted mt-0.5">&nbsp;</span>`}</button>`; }).join('')}</div>
           <div class="mt-5 flex items-center gap-4">
             <div class="flex items-center border border-borderline h-11"><button type="button" id="q-minus" class="w-10 h-full hover:bg-offwhite">−</button><span id="q-val" class="w-10 text-center text-[14px] font-semibold">1</span><button type="button" id="q-plus" class="w-10 h-full hover:bg-offwhite">+</button></div>
             <button type="button" id="add-cart-btn" class="h-11 px-5 border border-carbon text-carbon text-[11px] uppercase tracking-[0.12em] font-semibold hover:bg-carbon hover:text-offwhite transition-colors">Ajouter au panier</button>
@@ -314,7 +316,8 @@ export function initMt(PRODUCTS: any[]) {
       let x0 = null; const gal = $('gal');
       gal.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
       gal.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) setImg(curImg + (dx < 0 ? 1 : -1)); x0 = null; });
-      const upd = () => { $('q-val').textContent = curQty; $('cod-total').textContent = formatMAD(p.price * curQty); };
+      const upd = () => { $('q-val').textContent = curQty; $('cod-total').textContent = formatMAD(packTotal(p.price * curQty, curQty)); v.querySelectorAll('.pk').forEach((b) => { const on = Number(b.dataset.pk) === curQty; b.classList.toggle('border-carbon', on); b.classList.toggle('bg-offwhite', on); b.classList.toggle('border-borderline', !on); }); };
+      v.querySelectorAll('.pk').forEach((b) => b.onclick = () => { curQty = Number(b.dataset.pk); upd(); });
       $('q-minus').onclick = () => { curQty = Math.max(1, curQty - 1); upd(); };
       $('q-plus').onclick = () => { curQty += 1; upd(); };
       $('add-cart-btn').onclick = () => addToCart(p, p.variants[0], curQty, true);
@@ -322,7 +325,7 @@ export function initMt(PRODUCTS: any[]) {
       v.querySelector('.bc-cat').onclick = (e) => { e.preventDefault(); goHomeAnchor('catalogue'); };
       $('cod-form').addEventListener('submit', (e) => {
         e.preventDefault(); const d = validateCOD(); if (!d) return;
-        mtOrder(d, p, curQty, () => { $('form-wrap').innerHTML = successHTML(d, formatMAD(p.price * curQty)); $('conf-home').onclick = () => goHomeAnchor('catalogue'); });
+        mtOrder(d, p, curQty, () => { $('form-wrap').innerHTML = successHTML(d, formatMAD(packTotal(p.price * curQty, curQty))); $('conf-home').onclick = () => goHomeAnchor('catalogue'); });
       });
       setupSticky(p, $('form-wrap'));
     }
@@ -331,7 +334,7 @@ export function initMt(PRODUCTS: any[]) {
       if (cart.length === 0) { history.replaceState(null, '', location.pathname); return showHome(); }
       $('top').classList.add('hidden');
       const v = $('product-view'); v.classList.remove('hidden'); $('sticky-buy').classList.add('hidden');
-      const total = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
+      const total = packTotal(cart.reduce((s, i) => s + i.product.price * i.qty, 0), cart.reduce((s, i) => s + i.qty, 0));
       v.innerHTML = `<div class="bg-white text-carbon"><div class="max-w-xl mx-auto px-4 py-10">
         <h1 class="font-serif-editorial text-[38px] mb-5">Ta commande</h1>
         <div class="divide-y divide-borderline border-y border-borderline mb-6">${cart.map((i) => `<div class="py-3 flex gap-3 items-center"><img src="${i.variant.img}" class="w-14 h-[70px] object-cover border border-borderline" alt=""/><div class="flex-1 text-[13px]"><p class="font-medium">${i.product.name}</p><p class="text-muted">Qté ${i.qty}</p></div><span class="text-[13px] font-semibold">${formatMAD(i.product.price * i.qty)}</span></div>`).join('')}</div>
