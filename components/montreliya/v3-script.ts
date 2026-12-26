@@ -403,7 +403,7 @@ export function initMt(PRODUCTS: any[]) {
       st.innerHTML=feat.map((p)=>`<a href="#/montre/${p.id}" class="hs-card"><img src="${p.images[0]}" alt="${p.name}"/><span class="hs-pill"><span>${p.name}</span><b>${formatMAD(p.price)}</b></span></a>`).join('');
       const cards=[...st.children]; let cur=0;
       function lay(){ const n=cards.length; cards.forEach((c,i)=>{ let d=(i-cur+n)%n; if(d>n/2) d-=n; c.dataset.pos=Math.abs(d)>1?'far':String(d); }); }
-      lay(); setInterval(()=>{cur=(cur+1)%cards.length;lay();},3200);
+      st.classList.add('hs-intro'); lay(); setTimeout(()=>st.classList.remove('hs-intro'),2200); setInterval(()=>{cur=(cur+1)%cards.length;lay();},3600);
       const mq=document.getElementById('marquee-big');
       if(mq){ const words=['Montres homme','Montres femme','Paiement à la livraison','Livraison gratuite','Vérifie avant de payer']; const imgs=PRODUCTS.slice(0,12).map((p)=>p.images[0]);
         const row=()=>`<div class="flex items-center gap-8 px-4 shrink-0">${words.map((w,i)=>`<img src="${imgs[(i*2)%imgs.length]}" alt="" class="w-14 h-14 rounded-full object-cover bg-black border border-borderline"/><span class="text-[34px] sm:text-[48px] font-semibold tracking-[-0.03em] whitespace-nowrap">${w}</span>`).join('')}</div>`;
