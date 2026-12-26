@@ -82,9 +82,9 @@ export function initMt(PRODUCTS: any[]) {
       grid.innerHTML = list.map((p, idx) => {
         const mainImg = p.images[0];
         return `
-          <article class="group card-in" style="animation-delay:${Math.min(idx, 12) * 45}ms">
+          <article class="group reveal" style="transition-delay:${(idx % 4) * 90}ms">
             <a href="#/montre/${p.id}" class="relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-black">
-              <img src="${mainImg}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+              <img src="${mainImg}" alt="${p.name}" decoding="async" ${idx < 8 ? '' : 'loading="lazy"'} class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
               ${p.isPromo ? `<span class="absolute top-3 left-3 bg-carbon text-offwhite text-[10px] uppercase tracking-[0.12em] px-2.5 py-1 rounded-full font-semibold">Promo</span>` : ''}
               <button type="button" data-quick="${p.id}" aria-label="Ajouter au panier" class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-white text-carbon text-[20px] leading-none shadow-md hover:bg-gold transition-colors">+</button>
             </a>
@@ -96,6 +96,7 @@ export function initMt(PRODUCTS: any[]) {
           </article>
         `;
       }).join('');
+      if (window.__mtObserve) grid.querySelectorAll('.reveal').forEach((el) => window.__mtObserve.observe(el));
       grid.querySelectorAll('[data-quick]').forEach((el) => el.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = PRODUCTS.find((x) => x.id === el.dataset.quick); addToCart(p, p.variants[0], 1, true); }));
     }
 
@@ -273,7 +274,7 @@ export function initMt(PRODUCTS: any[]) {
             <button type="button" id="gal-prev" aria-label="Précédent" class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/60 text-white hover:bg-gold hover:text-carbon">‹</button>
             <button type="button" id="gal-next" aria-label="Suivant" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/60 text-white hover:bg-gold hover:text-carbon">›</button>
           </div>
-          <div class="flex flex-wrap gap-2 mt-2.5">${p.images.map((u, i) => `<button type="button" data-th="${i}" class="th w-[calc(25%-6px)] aspect-[4/5] overflow-hidden border-2 ${i === 0 ? 'border-gold' : 'border-borderline opacity-70'}"><img src="${u}" class="w-full h-full object-cover" alt="" /></button>`).join('')}</div>
+          <div class="flex flex-wrap gap-2 mt-2.5">${p.images.map((u, i) => `<button type="button" data-th="${i}" class="th w-[calc(25%-6px)] aspect-[4/5] overflow-hidden bg-black border-2 ${i === 0 ? 'border-gold' : 'border-borderline opacity-70'}"><img src="${u}" decoding="async" class="w-full h-full object-cover" alt="" /></button>`).join('')}</div>
         </div>
         <div class="lg:col-span-5 mt-7 lg:mt-[34px]">
           <p class="text-[11px] uppercase tracking-[0.16em] text-gold font-semibold">${catLabel}</p>
@@ -306,6 +307,7 @@ export function initMt(PRODUCTS: any[]) {
        </div></div>
       </div>`;
       window.scrollTo(0, 0);
+      p.images.forEach((u) => { const im = new Image(); im.src = u; });
       const setImg = (i) => { curImg = (i + p.images.length) % p.images.length; $('gal-main').src = p.images[curImg]; $('gal-count').textContent = `${curImg + 1} / ${p.images.length}`; v.querySelectorAll('.th').forEach((t, k) => { t.classList.toggle('border-gold', k === curImg); t.classList.toggle('border-borderline', k !== curImg); t.classList.toggle('opacity-70', k !== curImg); }); };
       $('gal-prev').onclick = () => setImg(curImg - 1); $('gal-next').onclick = () => setImg(curImg + 1);
       v.querySelectorAll('.th').forEach((t) => t.onclick = () => setImg(Number(t.dataset.th)));
@@ -415,7 +417,10 @@ export function initMt(PRODUCTS: any[]) {
         if (entry.isIntersecting) entry.target.classList.add('visible');
       });
     }, { threshold: 0.1 });
+    window.__mtObserve = observer;
+    document.querySelectorAll('.collection-card, #histoire > *, #faq .faq-item, section.bg-surface .grid > div, #footer .grid > div').forEach((el, i) => { el.classList.add('reveal'); el.style.transitionDelay = ((i % 4) * 100) + 'ms'; });
     document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+    document.querySelectorAll('#products-grid .reveal').forEach((el) => observer.observe(el));
 
     document.getElementById('spot-img').src = PRODUCTS.find((x)=>x.id==='olevs-noir').images[0];
     window.addEventListener('scroll',()=>document.querySelector('header').classList.toggle('scrolled',scrollY>8),{passive:true});
