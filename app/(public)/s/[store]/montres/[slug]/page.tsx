@@ -10,6 +10,7 @@ import { viaCdn } from "@/lib/media";
 import type { LPSection } from "@/lib/templates";
 import { getStore, base } from "@/lib/stores/config";
 import { StorePixel } from "@/components/stores/store-pixel";
+import { preload } from "react-dom";
 import { MtV3 } from "@/components/montreliya/v3";
 import { MT_PRODUCTS } from "@/components/montreliya/v3-data";
 
@@ -31,6 +32,8 @@ export default async function WatchPage({ params }: P) {
   const s = await getStore(store);
   if (s && s.design !== "classic") {
     if (!MT_PRODUCTS.some((x) => x.id === slug)) notFound();
+    const mp = MT_PRODUCTS.find((x) => x.id === slug);
+    (mp?.images ?? []).slice(0, 2).forEach((u, i) => preload(u, { as: "image", fetchPriority: i === 0 ? "high" : "auto" }));
     return <MtV3 initialHash={`#/montre/${slug}`} />;
   }
   if (!s || !s.products.includes(slug)) notFound();

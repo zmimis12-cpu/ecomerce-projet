@@ -178,7 +178,7 @@ export function initMt(PRODUCTS: any[]) {
     // PRODUCT PAGE (full LP) + COD CHECKOUT
     // =========================================================================
     const $ = (id) => document.getElementById(id);
-    const mtOrder = (d, p, qty, done, failMsg) => window.__mtSubmit(d, p, qty, done, failMsg);
+    const mtOrder = (d, p, qty, done, failMsg) => window.__mtSubmit(d, p, qty, done, failMsg, packTotal(p.price * qty, qty));
     let curProduct = null, curImg = 0, curQty = 1, stickyObs = null;
 
     function showHome() {
@@ -262,6 +262,7 @@ export function initMt(PRODUCTS: any[]) {
       $('top').classList.add('hidden');
       const v = $('product-view'); v.classList.remove('hidden');
       document.title = `${p.name} — MONTRELIYA`;
+      p.images.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = u; });
       const others = PRODUCTS.filter((x) => x.id !== p.id).slice(0, 4);
       const catLabel = p.category === 'femme' ? 'Montre femme' : 'Montre homme';
       v.innerHTML = `
@@ -270,7 +271,7 @@ export function initMt(PRODUCTS: any[]) {
         <div class="lg:col-span-7">
           <p class="text-[11px] text-muted mb-3"><a href="#" id="bc-home" class="hover:text-gold">Accueil</a> / <a href="#catalogue" class="hover:text-gold bc-cat">Montres</a></p>
           <div class="relative bg-black border border-borderline" id="gal">
-            <img id="gal-main" src="${p.images[0]}" alt="${p.name}" class="w-full aspect-[4/5] object-cover" />
+            <img id="gal-main" src="${p.images[0]}" alt="${p.name}" width="760" height="950" fetchpriority="high" decoding="async" class="w-full aspect-[4/5] object-cover" />
             <span id="gal-count" class="absolute top-3 left-3 text-[11px] bg-black/70 text-white px-2 py-1">1 / ${p.images.length}</span>
             <button type="button" id="gal-prev" aria-label="Précédent" class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/60 text-white hover:bg-gold hover:text-carbon">‹</button>
             <button type="button" id="gal-next" aria-label="Suivant" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/60 text-white hover:bg-gold hover:text-carbon">›</button>
