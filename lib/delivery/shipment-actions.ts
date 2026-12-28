@@ -58,7 +58,7 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
     .select(`
       id, order_number, customer_name, customer_phone,
       customer_city, customer_address, total_amount_mad, notes, status,
-      delivery_tracking_number
+      delivery_tracking_number, metadata
     `)
     .eq("id", orderId)
     .single();
@@ -66,6 +66,7 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
   if (orderErr || !order) return { success: false, error: "Commande introuvable." };
 
   const o = order as {
+    metadata?: { store?: string } | null;
     id: string; order_number: string; customer_name: string;
     customer_phone: string; customer_city: string; customer_address: string;
     total_amount_mad: number; notes: string | null; status: string;
@@ -124,9 +125,13 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
     return { success: false, error: `ID réseau invalide: "${settings.default_network_id}". Doit être un nombre entier (ex: 1). Allez dans Paramètres → Transporteur → Sync → choisissez le réseau.` };
   }
 
+  // Boutique Digylog par marque (ex. MONTRELIYA → magana.ma), sinon boutique par défaut
+  const { digylogStoreForBrand } = await import("@/lib/delivery/brand-store");
+  const storeForSend = await digylogStoreForBrand(o.metadata?.store, settings.default_store_name);
+
   const payload = {
     network:        networkId,
-    store:          settings.default_store_name,
+    store:          storeForSend,
     mode:           (settings.default_mode ?? 1) as 1 | 2,
     status:         (settings.default_status_on_create ?? 1) as 0 | 1,
     checkDuplicate: 1 as const,
@@ -136,7 +141,7 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
       mode:        (settings.default_mode ?? 1) as 1 | 2,
       network:     String(networkId),
       fc:          null,
-      store:       settings.default_store_name,
+      store:       storeForSend,
       name:        o.customer_name,
       phone,
       address:     o.customer_address || "N/A",
