@@ -59,6 +59,7 @@ export async function notifyOutForDelivery(): Promise<{ enabled: boolean; sent: 
   for (const o of (orders ?? []) as { id: string; customer_name: string; customer_phone: string; total_amount_mad: number | null; delivery_driver_phone: string | null; delivery_tracking_number: string; delivery_external_status: string | null; is_duplicate: boolean | null; metadata: Record<string, unknown> | null }[]) {
     const meta = (o.metadata ?? {}) as { wa_consent?: unknown; wa_delivery_notice?: unknown; wa_dn?: Record<string, unknown> };
     const k = deliveryKind(o.delivery_external_status);
+    if ((meta as { store?: unknown }).store) { skipped++; continue; } // autre marque : pas de WhatsApp Hajtek
     if (!k || !kinds.has(k.kind) || o.is_duplicate || (cfg.requireConsent && !meta.wa_consent)) { skipped++; continue; }
     if (k.kind !== "status" && !o.delivery_driver_phone) { skipped++; continue; } // ces modèles donnent le n° du livreur
     // un message par commande ET par type (ancienne clé wa_delivery_notice = « out » déjà envoyé)

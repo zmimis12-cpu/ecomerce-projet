@@ -127,7 +127,11 @@ export async function sendOrderConfirmationWhatsApp(orderId: string, force = fal
       .eq("id", orderId)
       .single();
     if (!order) return { sent: false, reason: "Commande introuvable." };
-    const o = order as { id: string; customer_name: string; customer_phone: string; customer_city: string; customer_address: string; total_amount_mad: number | null; is_duplicate: boolean | null; metadata: { wa_consent?: unknown } | null };
+    const o = order as { id: string; customer_name: string; customer_phone: string; customer_city: string; customer_address: string; total_amount_mad: number | null; is_duplicate: boolean | null; metadata: { wa_consent?: unknown; store?: string } | null };
+
+    // Autre marque (ex. MONTRELIYA) : aucun envoi depuis le numéro WhatsApp de Hajtek Zone
+    // tant que la marque n'a pas son propre numéro WhatsApp.
+    if (o.metadata?.store) return { sent: false, reason: "Boutique séparée : pas de WhatsApp auto (numéro de la marque non configuré)." };
 
     // ── Anti-doublon : pas d'envoi pour un doublon probable, ni si une confirmation est déjà partie
     // pour cette commande ou pour ce numéro dans les dernières 24 h (envoi manuel « Renvoyer » = force).

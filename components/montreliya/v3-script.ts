@@ -293,14 +293,14 @@ export function initMt(PRODUCTS: any[]) {
             <li class="flex gap-2"><span class="text-gold">✓</span>Paiement à la livraison (COD)</li>
             <li class="flex gap-2"><span class="text-gold">✓</span>Livraison gratuite au Maroc</li>
             <li class="flex gap-2"><span class="text-gold">✓</span>Tu peux vérifier la montre avant de payer</li>
-            <li class="flex gap-2"><span class="text-gold">✓</span>Support WhatsApp</li>
+            <li class="flex gap-2"><span class="text-gold">✓</span>Confirmation par téléphone</li>
           </ul>
         </div>
        </div>
        <div class="max-w-3xl mx-auto px-4 sm:px-6 pb-12 divide-y divide-borderline border-y border-borderline">
          <div class="py-5"><h3 class="font-serif-editorial text-[22px] mb-1">Description</h3><p class="text-[13px] text-muted leading-relaxed">${p.desc} Les caractéristiques techniques détaillées seront confirmées par notre équipe lors de l’appel de confirmation.</p></div>
          <div class="py-5"><h3 class="font-serif-editorial text-[22px] mb-1">Livraison</h3><p class="text-[13px] text-muted leading-relaxed">Livraison gratuite partout au Maroc. Le délai exact t’est confirmé par téléphone après ta commande. Tu paies en espèces au livreur.</p></div>
-         <div class="py-5"><h3 class="font-serif-editorial text-[22px] mb-1">Une question ?</h3><p class="text-[13px] text-muted leading-relaxed">Écris-nous sur WhatsApp (numéro à ajouter) avant ou après ta commande.</p></div>
+         <div class="py-5"><h3 class="font-serif-editorial text-[22px] mb-1">Une question ?</h3><p class="text-[13px] text-muted leading-relaxed">Notre équipe t’appelle pour confirmer ta commande avant l’expédition.</p></div>
        </div>
        <div class="bg-white text-carbon border-t border-borderline"><div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
          <p class="text-[11px] uppercase tracking-[0.16em] text-gold font-semibold mb-1.5">Tu aimeras aussi</p>

@@ -566,7 +566,7 @@ const CODCheckoutForm: React.FC<{
       </button>
 
       <p className="text-[11px] text-[var(--color-muted)] text-center mt-3">
-        Confirmation téléphonique ou WhatsApp avant expédition. Vérification autorisée à la réception.
+        Confirmation téléphonique avant expédition. Vérification autorisée à la réception.
       </p>
     </form>
   );
@@ -597,7 +597,7 @@ const OrderConfirmationView: React.FC<{
       </div>
 
       <p className="text-[14px] text-[var(--color-muted)] leading-relaxed mb-6">
-        Votre commande <strong className="text-[var(--color-carbon)]">{order.orderNumber}</strong> a bien été transmise à notre équipe de Casablanca. Nous vous contacterons très prochainement par téléphone ou WhatsApp pour confirmer l’expédition.
+        Votre commande <strong className="text-[var(--color-carbon)]">{order.orderNumber}</strong> a bien été transmise à notre équipe de Casablanca. Nous vous contacterons très prochainement par téléphone pour confirmer l’expédition.
       </p>
 
       <div className="border-t border-b border-[var(--color-border)] py-4 space-y-2 text-[13px] mb-6">
@@ -1203,7 +1203,7 @@ export function MontreliyaApp({ products, pixelId, tiktokPixelId, initialRoute }
                     Échange simple 7 jours
                   </h3>
                   <p className="text-[13px] text-[var(--color-muted)] leading-relaxed">
-                    Vérifiez votre montre avant de payer. Assistance directe par WhatsApp et téléphone.
+                    Vérifiez votre montre avant de payer. Assistance directe par téléphone.
                   </p>
                 </div>
               </div>
