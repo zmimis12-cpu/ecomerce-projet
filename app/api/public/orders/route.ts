@@ -431,7 +431,7 @@ export async function POST(request: NextRequest) {
         const accs = (await getMetaAccounts()).filter((a) => a.isActive && a.token);
         // Token CAPI propre à une marque (ex. Montreliya) : app_settings.store_capi_tokens { pixelId: token }
         const { data: stRow } = await supabaseAdmin.from("app_settings").select("value").eq("key", "store_capi_tokens").maybeSingle();
-        const storeTokens = (stRow?.value ?? {}) as Record<string, string>;
+        const storeTokens = ((stRow as { value?: unknown } | null)?.value ?? {}) as Record<string, string>;
         for (const pixelId of pixelList) {
           // Pixel d'une autre marque sans token dédié → on n'envoie RIEN (jamais le token Hajtek)
           const token = storeTokens[pixelId] ?? accs.find((a) => a.pixelId === pixelId)?.token ?? (storeForOrder ? undefined : accs.find((a) => a.isPrimary)?.token);
