@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toggleProductStatus } from "@/lib/products/actions";
@@ -39,7 +40,7 @@ export function ProductList({ products, canManage }: ProductListProps) {
   return (
     <div className="space-y-4">
       {/* Lightbox */}
-      {lightbox && (
+      {lightbox && typeof document !== "undefined" && createPortal(
         <div
           className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 cursor-zoom-out"
           onClick={() => setLightbox(null)}
@@ -48,7 +49,7 @@ export function ProductList({ products, canManage }: ProductListProps) {
           <img
             src={lightbox}
             alt="Aperçu"
-            className="max-w-full max-h-full rounded-xl object-contain shadow-2xl"
+            className="max-w-[92vw] max-h-[88vh] rounded-xl object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
           <button
@@ -58,7 +59,7 @@ export function ProductList({ products, canManage }: ProductListProps) {
             ✕
           </button>
         </div>
-      )}
+      , document.body)}
 
       {/* Toolbar */}
       <div className="flex items-center gap-3">

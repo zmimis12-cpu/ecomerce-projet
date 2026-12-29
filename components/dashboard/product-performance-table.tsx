@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useState } from "react";
 import Image from "next/image";
 import type { ProductPerformance } from "@/lib/dashboard/queries";
@@ -265,7 +266,7 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
         </tfoot>
       </table>
 
-      {zoomedImage && (
+      {zoomedImage && typeof document !== "undefined" && createPortal(
         <div
           onClick={() => setZoomedImage(null)}
           className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6 cursor-zoom-out"
@@ -275,7 +276,7 @@ export function ProductPerformanceTable({ data }: ProductPerformanceTableProps) 
           </div>
           <p className="absolute bottom-8 text-white text-sm font-medium">{zoomedImage.name}</p>
         </div>
-      )}
+      , document.body)}
     </div>
   );
 }
