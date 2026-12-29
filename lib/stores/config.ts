@@ -46,7 +46,7 @@ export const DEFAULT_STORE: StoreConfig = {
   slug: "watch",
   design: "mt",
   name: "MONTRELIYA",
-  pixelId: "1522455843154725", // dataset « Montreliya Pixel » (Business Montreliya) — jamais celui de Hajtek
+  pixelId: "1522455843154725,2461844207638312", // Montreliya + pixel Hajtek (29/12, test Citizen dans S1–S3) — dataset « Montreliya Pixel » (Business Montreliya) — jamais celui de Hajtek
   tagline: "Montres",
   live: false,
   domains: ["montreliya.com", "www.montreliya.com"],
