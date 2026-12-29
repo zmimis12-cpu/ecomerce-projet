@@ -3,6 +3,7 @@
  * Optimised: separate queries to avoid schema cache issues.
  * List query omits description and fetches only primary images.
  */
+import { fallbackImages } from "@/lib/products/fallback-images";
 import { createClient } from "@/lib/supabase/server";
 import type { Product, ProductImage, ProductListItem } from "@/types/products";
 
@@ -58,6 +59,10 @@ export async function getProducts(limit = 200): Promise<ProductListItem[]> {
   const primaryByProduct: Record<string, string> = {};
   for (const img of (primaryImages ?? []) as unknown as { product_id: string; public_url: string }[]) {
     primaryByProduct[img.product_id] = img.public_url;
+  }
+  {
+    const fb = await fallbackImages(productIds, new Map(Object.entries(primaryByProduct)));
+    for (const [k, v] of fb) primaryByProduct[k] = v;
   }
 
   return products.map((p) => {

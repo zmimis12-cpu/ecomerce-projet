@@ -6,6 +6,7 @@
  * Lecture seule. 3 requêtes groupées (commandes de la période, lignes, pub
  * synchronisée) → léger pour Supabase.
  */
+import { fallbackImages } from "@/lib/products/fallback-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { readCarrierFees, getCarrierResolver, deliveryFee } from "@/lib/delivery/carrier-fees";
 
@@ -103,6 +104,7 @@ export async function getAfterDelivery(from: string, to: string): Promise<{ rows
   for (const im of ((imgs ?? []) as { product_id: string; public_url: string; is_primary: boolean | null }[])) {
     if (!image.has(im.product_id) || im.is_primary) image.set(im.product_id, im.public_url);
   }
+  for (const [k, v] of await fallbackImages(productIds, image)) image.set(k, v);
 
   const orderMap = new Map(live.map((o) => [o.id, o]));
   const itemsByOrder = new Map<string, ItemRow[]>();

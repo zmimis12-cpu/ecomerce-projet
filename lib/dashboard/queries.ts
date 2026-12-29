@@ -5,6 +5,7 @@
  */
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { fallbackImages } from "@/lib/products/fallback-images";
 import { normalizeCity, getExpectedDeliveryCost } from "@/lib/delivery/reconciliation-utils";
 
 export interface DashboardSummary {
@@ -824,6 +825,8 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
     const existing = imageByProduct.get(img.product_id);
     if (!existing || img.is_primary) imageByProduct.set(img.product_id, img.public_url);
   }
+  // Produits sans photo dans product_images : photo de leur landing page / boutique montres
+  for (const [k, v] of await fallbackImages(ps.map((p) => p.id), imageByProduct)) imageByProduct.set(k, v);
 
   // Real synced ad spend (Meta/Google/TikTok) overlapping the selected
   // period, summed across platforms. Falls back to the manual ads_cost_mad
