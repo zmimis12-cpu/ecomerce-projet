@@ -176,6 +176,11 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
   const results: SheetRowResult[] = [];
   let sent = 0, failed = 0, skipped = 0;
   const sentOrderIds: string[] = [];
+  // Montres : le sheet contient le NOM du produit (ex. « Citizen Chrono Bleu Acier ») ou le SKU MT-…
+  const normW = (x: string) => x.replace(/\s+/g, "").toLowerCase();
+  const { data: mtProds } = await supabaseAdmin.from("products").select("name, sku").ilike("sku", "MT-%");
+  const watchKeys = new Set<string>();
+  for (const mp of (mtProds ?? []) as { name: string; sku: string }[]) { watchKeys.add(normW(mp.name)); watchKeys.add(normW(mp.sku)); }
   const sentByStore = new Map<string, string[]>(); // boutique Digylog → commandes (montres → magana.ma)
 
   for (let i = 0; i < rawRows.length; i++) {
@@ -383,7 +388,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
     }
 
     // Boutique Digylog de la ligne : montres (SKU MT-) → magana.ma, sinon boutique du sheet
-    const isWatchRow = sku.toUpperCase().startsWith("MT-");
+    const isWatchRow = sku.toUpperCase().startsWith("MT-") || watchKeys.has(normW(sku)) || (sheetProductName !== "" && watchKeys.has(normW(sheetProductName)));
     const rowStore = isWatchRow ? await digylogStoreForBrand("watch", dg.default_store_name) : dg.default_store_name;
     const rowStoreRowId = isWatchRow && rowStore !== dg.default_store_name ? await deliveryStoreRowId(rowStore) : null;
 
