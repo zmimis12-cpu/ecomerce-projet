@@ -385,7 +385,7 @@ export async function sendBatchToDigylog(batchId: string) {
     .from("orders")
     .select(`
       id, order_number, customer_name, customer_phone,
-      customer_city, customer_address, total_amount_mad, notes,
+      customer_city, customer_address, total_amount_mad, notes, metadata,
       order_items ( quantity, products ( name, sku ) )
     `)
     .in("id", orderIds);
@@ -393,7 +393,7 @@ export async function sendBatchToDigylog(batchId: string) {
   type ORow = {
     id: string; order_number: string; customer_name: string;
     customer_phone: string; customer_city: string; customer_address: string;
-    total_amount_mad: number; notes: string | null;
+    total_amount_mad: number; notes: string | null; metadata: { store?: string } | null;
     order_items: { quantity: number; products: { name: string; sku: string } | null }[];
   };
   const orders = (ordersData ?? []) as unknown as ORow[];
@@ -434,6 +434,9 @@ export async function sendBatchToDigylog(batchId: string) {
   const companyId = (dcData as { id: string } | null)?.id ?? null;
 
   // Build Digylog payload — all orders in one request
+  // Boutique par commande : marque (ex. watch → magana.ma) sinon boutique du lot
+  const storeByOrder = new Map<string, string>();
+  for (const o of orders) storeByOrder.set(o.id, await digylogStoreForBrand(o.metadata?.store, sendStore));
   const digylogOrders = orders.map((o) => {
     const refs = o.order_items.map((item) => ({
       designation: item.products?.name ?? "Produit",
@@ -447,7 +450,7 @@ export async function sendBatchToDigylog(batchId: string) {
       mode:        (settings.default_mode ?? 1) as 1|2,
       network:     String(networkId),
       fc:          null,
-      store:       sendStore,
+      store:       storeByOrder.get(o.id) ?? sendStore,
       name:        o.customer_name,
       phone:       normalizePhone(o.customer_phone),
       address:     o.customer_address || "N/A",
@@ -462,14 +465,23 @@ export async function sendBatchToDigylog(batchId: string) {
 
   console.log(`📤 DIGYLOG BATCH PAYLOAD: ${orders.length} commandes`);
 
-  const result = await client.createOrders({
-    network:        networkId,
-    store:          sendStore,
-    mode:           (settings.default_mode ?? 1) as 1|2,
-    status:         (settings.default_status_on_create ?? 1) as 0|1,
-    checkDuplicate: 1,
-    orders:         digylogOrders,
-  });
+  // Un appel par boutique Digylog (Hajtek / magana.ma…)
+  const groups = new Map<string, typeof digylogOrders>();
+  for (const d of digylogOrders) groups.set(d.store, [...(groups.get(d.store) ?? []), d]);
+  const merged: { ok: boolean; orders: { num?: string; tracking?: string; bl?: number }[]; error?: string } = { ok: true, orders: [] };
+  for (const [storeName, list] of groups) {
+    const r = (await client.createOrders({
+      network:        networkId,
+      store:          storeName,
+      mode:           (settings.default_mode ?? 1) as 1|2,
+      status:         (settings.default_status_on_create ?? 1) as 0|1,
+      checkDuplicate: 1,
+      orders:         list,
+    })) as { ok: boolean; orders: { num?: string; tracking?: string; bl?: number }[]; error?: string };
+    if (!r.ok) { merged.ok = false; merged.error = r.error; }
+    merged.orders.push(...(r.orders ?? []));
+  }
+  const result = merged;
 
   const typedResult = result as { ok: boolean; orders: { num?: string; tracking?: string; bl?: number }[]; error?: string };
   console.log(`📥 DIGYLOG BATCH RESULT: ok=${typedResult.ok} orders=${typedResult.orders?.length}`);
