@@ -10,6 +10,8 @@
  */
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/session";
+import { digylogStoreForBrand, deliveryStoreRowId } from "@/lib/delivery/brand-store";
+import { codForCarrier } from "@/lib/delivery/cod-round";
 import { getSheetsConfig, readSheetRows, updateSheetRow } from "@/lib/automation/google-sheets";
 import { getDeliveryClient } from "@/lib/delivery/client-factory";
 import { revalidatePath } from "next/cache";
@@ -174,6 +176,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
   const results: SheetRowResult[] = [];
   let sent = 0, failed = 0, skipped = 0;
   const sentOrderIds: string[] = [];
+  const sentByStore = new Map<string, string[]>(); // boutique Digylog → commandes (montres → magana.ma)
 
   for (let i = 0; i < rawRows.length; i++) {
     const row       = rawRows[i];
@@ -379,26 +382,31 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
       }
     }
 
+    // Boutique Digylog de la ligne : montres (SKU MT-) → magana.ma, sinon boutique du sheet
+    const isWatchRow = sku.toUpperCase().startsWith("MT-");
+    const rowStore = isWatchRow ? await digylogStoreForBrand("watch", dg.default_store_name) : dg.default_store_name;
+    const rowStoreRowId = isWatchRow && rowStore !== dg.default_store_name ? await deliveryStoreRowId(rowStore) : null;
+
     // Send to Digylog
     // IMPORTANT: Always use status=0 (add only, do NOT send per order).
     // We will call PUT /orders/send ONCE after all orders are created.
     // If status=1 is used, Digylog creates one BL per order — wrong behavior.
     console.log("PROVIDER PAYLOAD STORE", {
-      storeNameSent: dg.default_store_name,
+      storeNameSent: rowStore,
       networkId,
       orderRef: orderNumber,
     });
 
     const digylogResult = await client.createOrders({
-      network: networkId, store: dg.default_store_name,
+      network: networkId, store: rowStore,
       mode: (dg.default_mode ?? 1) as 1|2,
       status: 0,  // ALWAYS 0 — never send per order
       checkDuplicate: 1,
       orders: [{
         num: orderNumber, type: 1, mode: (dg.default_mode ?? 1) as 1|2,
-        network: String(networkId), fc: null, store: dg.default_store_name,
+        network: String(networkId), fc: null, store: rowStore,
         name, phone: normalPhone, address: address || "N/A", city,
-        price: codAmt, refs: [{ designation: sku, quantity: qty }],
+        price: codForCarrier(codAmt), refs: [{ designation: sku, quantity: qty }],
         openproduct: 1, port: (dg.default_port ?? 1) as 1|2, note: notes || "",
       }],
     });
@@ -432,7 +440,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
     await supabaseAdmin.from("orders").update({
       delivery_tracking_number: tracking,
       delivery_company_id:      companyId,
-      delivery_store_id:        storeCtx?.storeId ?? null,  // STORE ISOLATION
+      delivery_store_id:        rowStoreRowId ?? storeCtx?.storeId ?? null,  // STORE ISOLATION
       delivery_external_status: "Non envoyée", delivery_external_status_id: 0,
       delivery_status: "not_sent", delivery_last_sync_at: new Date().toISOString(),
       status: "sent_to_delivery", bl_id: null,
@@ -448,6 +456,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
     }
 
     sentOrderIds.push(orderId);
+    sentByStore.set(rowStore, [...(sentByStore.get(rowStore) ?? []), orderId]);
     results.push({ rowNumber, orderReference: orderRef, customerName: name, productSku: sku, tracking: tracking ?? null, status: "sent", error: null });
     sent++;
   }
@@ -459,8 +468,8 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
   let batchId: string | undefined;
   let batchNumber: string | undefined;
 
-  if (sentOrderIds.length > 0) {
-    const storeName = dg.default_store_name;
+  for (const [storeName, sentIds] of sentByStore) {
+    batchId = undefined; batchNumber = undefined;
     const today     = new Date().toISOString().slice(0, 10);
 
     // Find existing open daily batch (same store, same day, no BL yet)
@@ -480,7 +489,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
       // Add to existing open batch
       batchId     = (existingBatch as { id:string; batch_number:string; total_orders:number }).id;
       batchNumber = (existingBatch as { id:string; batch_number:string; total_orders:number }).batch_number;
-      console.log(`[sheet-sync] Adding ${sentOrderIds.length} orders to existing daily batch ${batchNumber}`);
+      console.log(`[sheet-sync] Adding ${sentIds.length} orders to existing daily batch ${batchNumber}`);
     } else {
       // Create new daily batch for today
       const { data: newBatch, error: batchErr } = await supabaseAdmin
@@ -508,7 +517,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
 
     if (batchId) {
       // Link orders to batch
-      const batchOrderRows = sentOrderIds.map((oid) => ({
+      const batchOrderRows = sentIds.map((oid) => ({
         batch_id:  batchId,
         order_id:  oid,
         status:    "pending",
@@ -519,7 +528,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
       const { data: ordRows } = await supabaseAdmin
         .from("orders")
         .select("id, delivery_tracking_number")
-        .in("id", sentOrderIds)
+        .in("id", sentIds)
         .not("delivery_tracking_number", "is", null);
 
       const trackMap = new Map<string, string>();
@@ -538,7 +547,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
       // Update order → batch link
       await supabaseAdmin.from("orders")
         .update({ delivery_batch_id: batchId } as never)
-        .in("id", sentOrderIds);
+        .in("id", sentIds);
 
       // Update batch total_orders count
       const { count } = await supabaseAdmin
