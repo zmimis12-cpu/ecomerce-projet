@@ -127,7 +127,7 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
 
   // Boutique Digylog par marque (ex. MONTRELIYA → magana.ma), sinon boutique par défaut
   const { digylogStoreForBrand } = await import("@/lib/delivery/brand-store");
-  const storeForSend = await digylogStoreForBrand(o.metadata?.store, settings.default_store_name);
+  const storeForSend = await digylogStoreForBrand(o.metadata?.store ?? (orderItems.some((i) => i.products?.sku?.startsWith("MT-")) ? "watch" : null), settings.default_store_name);
 
   const payload = {
     network:        networkId,

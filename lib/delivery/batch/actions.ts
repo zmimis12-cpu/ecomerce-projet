@@ -436,7 +436,7 @@ export async function sendBatchToDigylog(batchId: string) {
   // Build Digylog payload — all orders in one request
   // Boutique par commande : marque (ex. watch → magana.ma) sinon boutique du lot
   const storeByOrder = new Map<string, string>();
-  for (const o of orders) storeByOrder.set(o.id, await digylogStoreForBrand(o.metadata?.store, sendStore));
+  for (const o of orders) storeByOrder.set(o.id, await digylogStoreForBrand(o.metadata?.store ?? (o.order_items.some((i) => i.products?.sku?.startsWith("MT-")) ? "watch" : null), sendStore));
   const digylogOrders = orders.map((o) => {
     const refs = o.order_items.map((item) => ({
       designation: item.products?.name ?? "Produit",
