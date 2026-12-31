@@ -1,5 +1,5 @@
 "use server";
-import { digylogStoreForBrand } from "@/lib/delivery/brand-store";
+import { digylogStoreForBrand, deliveryStoreRowId } from "@/lib/delivery/brand-store";
 import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/unified-send.ts
@@ -270,6 +270,7 @@ export async function unifiedSendToDigylog(
       sent_to_delivery_at:         now,
       status:                      "sent_to_delivery",
       bl_id:                       null,
+      ...(storeName !== dg.default_store_name ? { delivery_store_id: await deliveryStoreRowId(storeName) } : {}),
     } as never).eq("id", orderId),
   ]);
 

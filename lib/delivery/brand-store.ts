@@ -17,3 +17,13 @@ export async function digylogStoreForBrand(brand: string | null | undefined, fal
     return fallback;
   }
 }
+
+/** Ligne delivery_stores correspondant à la boutique Digylog (pour rattacher la commande, le BL du jour et le recap à sa boutique). */
+export async function deliveryStoreRowId(storeName: string): Promise<string | null> {
+  try {
+    const { data } = await supabaseAdmin.from("delivery_stores").select("id").ilike("name", storeName).limit(1).maybeSingle();
+    return (data as { id?: string } | null)?.id ?? null;
+  } catch {
+    return null;
+  }
+}

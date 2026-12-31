@@ -1,5 +1,5 @@
 "use server";
-import { digylogStoreForBrand } from "@/lib/delivery/brand-store";
+import { digylogStoreForBrand, deliveryStoreRowId } from "@/lib/delivery/brand-store";
 import { codForCarrier } from "@/lib/delivery/cod-round";
 /**
  * lib/delivery/batch/actions.ts
@@ -537,6 +537,7 @@ export async function sendBatchToDigylog(batchId: string) {
         delivery_last_sync_at:       new Date().toISOString(),
         status:                      "sent_to_delivery",
         bl_id:                       found.bl ?? null,
+        ...((storeByOrder.get(o.id) ?? sendStore) !== settings.default_store_name ? { delivery_store_id: await deliveryStoreRowId(storeByOrder.get(o.id) ?? sendStore) } : {}),
       } as never).eq("id", o.id);
 
     } else {

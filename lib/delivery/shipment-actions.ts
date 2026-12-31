@@ -203,6 +203,7 @@ export async function sendOrderToDigylog(orderId: string): Promise<{
       delivery_last_sync_at:       new Date().toISOString(),
       status:                      "not_sent",    // Will update to sent_to_delivery after PUT /orders/send
       bl_id:                       blId,
+      ...(storeForSend !== settings.default_store_name ? { delivery_store_id: await (await import("@/lib/delivery/brand-store")).deliveryStoreRowId(storeForSend) } : {}),
     } as never).eq("id", orderId),
   ]);
 
