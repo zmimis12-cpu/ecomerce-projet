@@ -186,7 +186,7 @@ export async function unifiedSendToDigylog(
   }
 
   const networkId = parseInt(String(dg.default_network_id), 10);
-  const storeName = await digylogStoreForBrand(order.metadata?.store, dg.default_store_name);
+  const storeName = await digylogStoreForBrand(order.metadata?.store ?? ((order.order_items ?? []).some((it) => it.products?.sku?.startsWith("MT-")) ? "watch" : null), dg.default_store_name);
 
   // Build refs
   const refs = (order.order_items ?? []).map((it) => ({
