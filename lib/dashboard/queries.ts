@@ -266,9 +266,6 @@ export async function getDashboardSummary(filter?: DateFilter): Promise<Dashboar
   }
   if (filter?.storeId) {
     q = q.eq("delivery_store_id", filter.storeId);
-  } else {
-    // Hajtek Zone ne compte pas les autres marques (ex. MONTRELIYA / magana.ma) même si le compte Digylog est le même
-    q = q.is("metadata->>store", null);
   }
 
   // 18/12 : Supabase plafonne chaque requête à 1000 lignes → on pagine (sinon les commandes au-delà de 1000 disparaissaient du dashboard)
@@ -722,7 +719,6 @@ export async function detectFinanceAnomalies(filter?: DateFilter): Promise<numbe
   let q = supabase
     .from("orders")
     .select("id,order_number,delivery_tracking_number,customer_city,total_amount_mad,delivery_cost_real_mad,actual_delivery_cost,is_paid,status,real_profit_mad")
-    .is("metadata->>store", null)
     .neq("status", "cancelled");
 
   if (filter) {
@@ -899,7 +895,6 @@ export async function getProductPerformance(filter?: DateFilter): Promise<Produc
   let ordPeriodQ = supabase
     .from("orders")
     .select("id,status,is_paid,total_amount_mad,estimated_profit,real_profit_mad,cogs_total,delivery_cost_real_mad,return_cost_mad");
-  ordPeriodQ = ordPeriodQ.is("metadata->>store", null);
   if (filter) {
     ordPeriodQ = ordPeriodQ.gte("created_at", filter.from).lte("created_at", filter.to + "T23:59:59");
   }
@@ -1148,7 +1143,6 @@ export async function getDailyFinance(days = 30, storeId?: string): Promise<Dail
   const { data } = await supabase
     .from("orders")
     .select("created_at,status,is_paid,total_amount_mad,estimated_profit,real_profit_mad")
-    .is("metadata->>store", null)
     .gte("created_at", since)
     .neq("status", "cancelled");
 
@@ -1186,7 +1180,6 @@ export async function getDeliveryClaims(): Promise<{ claims: DeliveryClaim[]; to
   const { data } = await supabase
     .from("orders")
     .select("id,order_number,customer_name,customer_phone,delivery_tracking_number,total_amount_mad,status,is_paid,return_cost_mad,delivery_cost_real_mad,updated_at")
-    .is("metadata->>store", null)
     .in("status", ["delivered","paid","returned"])
     .order("updated_at", { ascending: false })
     .limit(200);
