@@ -246,6 +246,7 @@ export async function generateOrDownloadDailyBl(params: {
     .in("delivery_store_id", storeIds)
     .not("status", "in", EXCLUDED)
     .or("metadata->>manual_cancel.is.null,metadata->>manual_cancel.neq.true")
+    .or("metadata->>bl_exclude.is.null,metadata->>bl_exclude.neq.true")
     .not("delivery_tracking_number", "is", null);
 
   if (companyId) query = query.eq("delivery_company_id", companyId);
