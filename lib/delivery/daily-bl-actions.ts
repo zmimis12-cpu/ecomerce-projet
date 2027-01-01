@@ -230,11 +230,22 @@ export async function generateOrDownloadDailyBl(params: {
   const companyId = (dcData as { id: string } | null)?.id;
 
   // Get all orders for this day with trackings
+  // Boutique : un BL par boutique (Hajtekzone / magana.ma…). Sans ce filtre, le BL d'une boutique
+  // contenait les colis de toutes les autres. Les commandes annulées/refusées/non expédiées sont exclues
+  // (les renvoyer à Digylog « ressuscitait » un colis supprimé).
+  const { data: storeRows } = await supabaseAdmin.from("delivery_stores").select("id").eq("name", storeName);
+  const storeIds = ((storeRows ?? []) as { id: string }[]).map((r) => r.id);
+  if (!storeIds.length) return { ok: false, error: `Boutique Digylog « ${storeName} » introuvable.` };
+  const EXCLUDED = '("new","confirmed","refused","no_answer","cancelled","pending")';
+
   let query = supabaseAdmin
     .from("orders")
     .select("id, total_amount_mad, delivery_tracking_number")
     .gte("sent_to_delivery_at", dateStart)
     .lt("sent_to_delivery_at", dateEnd)
+    .in("delivery_store_id", storeIds)
+    .not("status", "in", EXCLUDED)
+    .or("metadata->>manual_cancel.is.null,metadata->>manual_cancel.neq.true")
     .not("delivery_tracking_number", "is", null);
 
   if (companyId) query = query.eq("delivery_company_id", companyId);
@@ -249,6 +260,7 @@ export async function generateOrDownloadDailyBl(params: {
       .from("orders")
       .select("id, total_amount_mad, delivery_tracking_number")
       .in("status", ["sent_to_delivery", "in_transit", "delivered", "paid"])
+      .in("delivery_store_id", storeIds)
       .gte("created_at", dateStart)
       .lt("created_at", dateEnd)
       .not("delivery_tracking_number", "is", null);
