@@ -412,7 +412,7 @@ export async function syncSheetToDigylog(sheetId?: string, storeCtx?: StoreConte
         network: String(networkId), fc: null, store: rowStore,
         name, phone: normalPhone, address: address || "N/A", city,
         price: codForCarrier(codAmt), refs: [{ designation: sku, quantity: qty }],
-        openproduct: 0, // essayage interdit (demande Zack 02/01) port: (dg.default_port ?? 1) as 1|2, note: notes || "",
+        openproduct: 0, /* essayage interdit (Zack 02/01) */ port: (dg.default_port ?? 1) as 1|2, note: notes || "",
       }],
     });
 
